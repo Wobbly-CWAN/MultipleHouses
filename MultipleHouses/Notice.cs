@@ -2,7 +2,7 @@ using System;
 
 namespace MultipleHouses
 {
-    /// <summary>One-button prompts on the player's own prompt canvas. Title and button come from the game (localized); the text is English.</summary>
+    /// <summary>One-button prompts on the player's own prompt canvas. Title and text are English; the OK button is the game's own (localized).</summary>
     internal static class Notice
     {
         internal static void AtLimit(UIPlayerBasedHouseBuyHouse screen, int count, int limit)
@@ -12,7 +12,8 @@ namespace MultipleHouses
                 : count > limit
                     ? $"You own {count} houses here, and this world allows {limit}. Sell houses at their signs until you own fewer than {limit} to buy another."
                     : $"You own {count} houses here, and this world allows {limit}. Sell one at its sign to buy another.";
-            Show(screen, GameText(e => e.ui_tooManyHousesOwnedSell.title.GetLocalizedString(), "Too many houses"), text);
+            // Not the game's "You already own a house": wrong for someone who owns several.
+            Show(screen, "House limit reached", text);
         }
 
         internal static void NewHome(UIPlayerBasedHouseBuyHouse screen) =>

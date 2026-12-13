@@ -33,7 +33,7 @@ namespace MHSelfTest
             L = Log;
             _slot = BindConfig("Test", "SaveSlot", 5, "Save slot to load.");
             _quit = BindConfig("Test", "QuitWhenDone", true, "Quit the game after the checks.");
-            _mode = BindConfig("Test", "Mode", "probe", "probe, a (with the mod) or b (mod removed).");
+            _mode = BindConfig("Test", "Mode", "probe", "probe, a (with the mod), b (mod removed), space (the trip to Space, with the mod), shots or off.");
             _shots = System.IO.Path.Combine(Paths.BepInExRootPath, "mhshots");
         }
 
@@ -42,6 +42,7 @@ namespace MHSelfTest
             if (scene.name == "MainMenu") { _menu = true; if (!_started) { _started = true; StartCoroutine(Run()); } }
             if (scene.name == "WobblyIsland") _island = true;
             if (scene.name == "WobblyIsland_Docks") _docks = true;
+            if (scene.name == "Space") _space = true;
         }
 
         private IEnumerator Run()
@@ -77,6 +78,8 @@ namespace MHSelfTest
             yield return new WaitForSecondsRealtime(20f);
             if (_mode.Value == "a") yield return Steps(RunA(), "run A");
             else if (_mode.Value == "b") yield return Steps(RunB(), "run B");
+            else if (_mode.Value == "space") yield return Steps(RunSpace(), "run S");
+            else if (_mode.Value == "shots") yield return Steps(Shots(), "shots");
             else yield return Steps(Probe(), "probe");
             Finish();
         }
@@ -127,8 +130,11 @@ namespace MHSelfTest
         // Moves the player next to a sign and waits until the sign knows its house (a physics trigger links them).
         private IEnumerator GoToSign(PlayerController pc, BuyHouseSign sign)
         {
+            if (!sign) yield break;
+            // The floor in front of the sign: from just above first (indoors, as in Space's hotel), else from high up.
             var p = sign.transform.position + sign.transform.forward * 2f;
-            if (Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore)) p = hit.point;
+            if (Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) p = hit.point;
+            else if (Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out hit, 60f, ~0, QueryTriggerInteraction.Ignore)) p = hit.point;
             pc.GetPlayerCharacter().SetPlayerPositionAndRotation(p + Vector3.up * 1f, Quaternion.LookRotation(-sign.transform.forward), true);
             L.LogInfo($"[mhtest] player moved to {V(p)} by sign '{Path(sign.transform)}'");
             float t0 = Time.realtimeSinceStartup;

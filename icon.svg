@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Multiple Houses: three houses on a hill, the front one marked as home. Original artwork, Wobbly-CWAN. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7DD3FC"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <clipPath id="frame">
+      <rect x="8" y="8" width="240" height="240" rx="48"/>
+    </clipPath>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#sky)"/>
+  <g clip-path="url(#frame)">
+    <!-- hill -->
+    <ellipse cx="128" cy="262" rx="190" ry="78" fill="#4ADE80" stroke="#0B2545" stroke-width="8"/>
+  </g>
+  <!-- back left house: blue -->
+  <g stroke="#0B2545" stroke-width="7" stroke-linejoin="round">
+    <rect x="30" y="118" width="58" height="50" fill="#93C5FD"/>
+    <path d="M22 122 L59 86 L96 122 Z" fill="#2563EB"/>
+    <rect x="52" y="140" width="15" height="28" fill="#0B2545" stroke-width="0"/>
+  </g>
+  <!-- back right house: yellow -->
+  <g stroke="#0B2545" stroke-width="7" stroke-linejoin="round">
+    <rect x="168" y="118" width="58" height="50" fill="#FDE68A"/>
+    <path d="M160 122 L197 86 L234 122 Z" fill="#F59E0B"/>
+    <rect x="190" y="140" width="15" height="28" fill="#0B2545" stroke-width="0"/>
+  </g>
+  <!-- front house: red, home -->
+  <g stroke="#0B2545" stroke-width="8" stroke-linejoin="round">
+    <rect x="86" y="132" width="84" height="72" fill="#FECACA"/>
+    <path d="M74 138 L128 86 L182 138 Z" fill="#EF4444"/>
+    <rect x="116" y="164" width="24" height="40" rx="3" fill="#7C2D12"/>
+    <rect x="94" y="148" width="16" height="16" fill="#BAE6FD" stroke-width="6"/>
+    <rect x="146" y="148" width="16" height="16" fill="#BAE6FD" stroke-width="6"/>
+  </g>
+  <!-- heart over the home -->
+  <path d="M128 76 C128 76 100 58 100 40 C100 30 108 24 116 24 C122 24 126 28 128 32 C130 28 134 24 140 24 C148 24 156 30 156 40 C156 58 128 76 128 76 Z"
+        fill="#FF4D6D" stroke="#0B2545" stroke-width="7" stroke-linejoin="round"/>
+  <!-- frame outline on top -->
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="none" stroke="#0B2545" stroke-width="10"/>
+</svg>

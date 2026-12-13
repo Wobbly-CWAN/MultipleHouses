@@ -1,11 +1,8 @@
-using System.Collections.Generic;
-using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 using ModdingToolkit;
-using UnityEngine;
 
 namespace MultipleHouses
 {
@@ -23,10 +20,8 @@ namespace MultipleHouses
         internal static WorldConfigFile World;
         internal static WorldSetting<int> HouseLimit;
 
-        // The console takes any number from 0 (no limit) to MaxLimit; the menu then shows it first in its list.
-        private const int MaxLimit = 100;
-        // The most players one world can hold (GameInstance.GetMaxAllowedPlayers_Game, 1.2.0.0).
-        private const int MaxPlayers = 4;
+        // The console takes any number from 0 (no limit) to MaxLimit, or a share; the menu then shows it first in its list.
+        internal const int MaxLimit = 100;
 
         // Patches.TryApply patches all or nothing, with its own Harmony instance.
         protected override bool AutoPatch => false;
@@ -36,8 +31,8 @@ namespace MultipleHouses
             L = Log;
             World = WorldConfig.For(this);
             HouseLimit = World.Bind("Houses", "Limit", 1,
-                "How many houses each player can own in this world, counted per area (the island and Space separately). 1 is the normal game; 0 means no limit.",
-                new AcceptableValueRange<int>(0, MaxLimit));
+                "How many houses each player can own in this world, in each area (the island and Space separately). 1 is the normal game and 0 is no limit. -2, -3 or -4 is a fair share for 2, 3 or 4 players: each area's houses divided between them, rounded down.",
+                new LimitValues());
 
             ModSettings.AddWorldPage(this, MyPluginInfo.PLUGIN_NAME, page =>
             {
@@ -46,61 +41,46 @@ namespace MultipleHouses
                     page.Note("Switched off on this game version: the code it changes is different here. Houses work as in the normal game.");
                     return;
                 }
-                var shares = FairShares(out int houses);
-                page.Choice("Houses each player can own", HouseLimit, Choices(shares), v => LimitLabel(v, shares));
-                if (houses > 0)
-                    page.Note($"The numbers between 1 and no limit split the {houses} houses here fairly between {MaxPlayers}, {MaxPlayers - 1} or 2 players. Any other number: config {MyPluginInfo.PLUGIN_GUID} Houses.Limit <number> in the console (F6).");
-                page.Note("Counted per area: the island and Space separately. Buying another house keeps your home unless you tick \"Make this my home\" on its sign; your own houses' signs have it too.");
+                page.Choice("Houses each player can own", HouseLimit, Choices, LimitLabel);
+                int island = Limit.Resolve(-Limit.MaxPlayers, Limit.HousesIn(0)), space = Limit.Resolve(-Limit.MaxPlayers, Limit.HousesIn(1));
+                page.Note($"A number of players splits the houses fairly between them: \"{Limit.MaxPlayers} players ({island}/{space})\" means each player can own {island} on the island and {space} in Space. A plain number counts in each area. Any other number: config {MyPluginInfo.PLUGIN_GUID} Houses.Limit <number> in the console (F6).");
+                page.Note("Buying another house keeps your home unless you tick \"Make this my home\" on its sign; your own houses' signs have it too.");
                 page.Note("Online, the host's choice applies. Players who join need this mod too to own more than one house.");
             });
         }
 
-        /// <summary>
-        /// Fair shares of the houses in this area: share -> the player counts it's fair for (all the houses divided by the
-        /// players, rounded down). Shares of 1 or less are left out. Empty when the houses can't be counted.
-        /// </summary>
-        internal static SortedDictionary<int, List<int>> FairShares(out int houses)
-        {
-            var shares = new SortedDictionary<int, List<int>>();
-            houses = 0;
-            try
-            {
-                var manager = Object.FindObjectOfType<BuyableHouseManager>();
-                var list = manager ? ManagerHouses(manager) : null;
-                houses = list == null ? 0 : list.Count(h => h);
-            }
-            catch (System.Exception e) { L.LogWarning("Couldn't count the houses for the limit's choices: " + e.Message); }
-            for (int players = 2; players <= MaxPlayers && houses > 0; players++)
-            {
-                int share = houses / players;
-                if (share <= 1) continue;
-                if (!shares.TryGetValue(share, out var who)) shares[share] = who = new List<int>();
-                who.Add(players);
-            }
-            return shares;
-        }
+        // 1 (the normal game), 2, 3, a fair share for 4, 3 or 2 players, no limit.
+        private static readonly int[] Choices = { 1, 2, 3, -4, -3, -2, 0 };
 
-        private static readonly AccessTools.FieldRef<BuyableHouseManager, List<BuyableHouse>> ManagerHouses =
-            AccessTools.FieldRefAccess<BuyableHouseManager, List<BuyableHouse>>("houses");
-
-        // 1, the fair shares, no limit. Without a house count: 1, 2, 3, 5, no limit.
-        private static List<int> Choices(SortedDictionary<int, List<int>> shares)
-        {
-            var list = new List<int> { 1 };
-            list.AddRange(shares.Count > 0 ? shares.Keys : (IEnumerable<int>)new[] { 2, 3, 5 });
-            list.Add(0);
-            return list;
-        }
-
-        internal static string LimitLabel(int v, SortedDictionary<int, List<int>> shares)
+        /// <summary>"No limit", "1 (normal game)", "4 players (5/2)" (the island's share, then Space's), or the number.</summary>
+        internal static string LimitLabel(int v)
         {
             if (v == 0) return "No limit";
             if (v == 1) return "1 (normal game)";
-            if (shares != null && shares.TryGetValue(v, out var who))
-                return $"{v} ({string.Join(" or ", who.OrderBy(n => n).Select(n => n.ToString()).ToArray())} players)";
+            if (v < 0 && -v >= 2 && -v <= Limit.MaxPlayers)
+                return $"{-v} players ({Limit.Resolve(v, Limit.HousesIn(0))}/{Limit.Resolve(v, Limit.HousesIn(1))})";
             return v.ToString();
         }
 
         protected override void OnModLoaded() => Patches.TryApply(new Harmony(MyPluginInfo.PLUGIN_GUID));
+    }
+
+    /// <summary>The limit's allowed values: 0 (no limit) to <see cref="Plugin.MaxLimit"/>, or -2 to -4 for a fair share.</summary>
+    internal sealed class LimitValues : AcceptableValueBase
+    {
+        public LimitValues() : base(typeof(int)) { }
+
+        public override bool IsValid(object value) =>
+            value is int v && (v >= 0 && v <= Plugin.MaxLimit || v <= -2 && v >= -Limit.MaxPlayers);
+
+        public override object Clamp(object value)
+        {
+            if (!(value is int v)) return 1;
+            if (IsValid(v)) return v;
+            return v > Plugin.MaxLimit ? Plugin.MaxLimit : v < -Limit.MaxPlayers ? -Limit.MaxPlayers : 1;
+        }
+
+        public override string ToDescriptionString() =>
+            $"# 0 (no limit) to {Plugin.MaxLimit}, or -2 to -{Limit.MaxPlayers} for a fair share for that many players";
     }
 }

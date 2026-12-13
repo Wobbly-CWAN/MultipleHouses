@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using HarmonyLib;
 using ModdingToolkit;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace MultipleHouses
 {
@@ -11,13 +14,60 @@ namespace MultipleHouses
         internal static readonly AccessTools.FieldRef<PlayerControllerUnlocker, PlayerController> UnlockerController =
             AccessTools.FieldRefAccess<PlayerControllerUnlocker, PlayerController>("playerController");
 
-        private static bool warned;
+        private static bool warned, countWarned;
 
-        /// <summary>This world's limit: 0 is no limit. The toolkit doesn't check values read from the file, so anything below 0 counts as 1.</summary>
-        internal static int WorldLimit
+        /// <summary>The most players one world holds (GameInstance.GetMaxAllowedPlayers_Game, 1.0.0.3 to 1.2.0.0).</summary>
+        internal const int MaxPlayers = 4;
+
+        /// <summary>
+        /// The areas with houses: the scene name each player's house list is kept under, and its houses on 1.0.0.3 to 1.2.0.0.
+        /// The menu shows a share for both areas but only one is loaded, so the other one's number comes from here. The limit
+        /// itself always counts the houses where you are. The self-test checks these numbers against the game's.
+        /// </summary>
+        internal static readonly string[] AreaScenes = { "WobblyIsland", "Space" };
+        internal static readonly int[] AreaHouses = { 23, 10 };
+
+        /// <summary>The limit where you are now (0 is no limit), from this world's setting.</summary>
+        internal static int AreaLimit => Resolve(Plugin.HouseLimit.Value, HousesHere());
+
+        /// <summary>
+        /// A setting turned into a limit (0 is no limit). -2 to -4 is a fair share for that many players: the area's houses
+        /// divided between them, rounded down, and never below 1, also when the houses can't be counted. Any other value below
+        /// 0 is the normal game's 1 (the toolkit doesn't check values read from the file).
+        /// </summary>
+        internal static int Resolve(int setting, int houses)
         {
-            get { int v = Plugin.HouseLimit.Value; return v < 0 ? 1 : v; }
+            if (setting >= 0) return setting;
+            int players = -setting;
+            if (players < 2 || players > MaxPlayers) return 1;
+            return Math.Max(1, houses / players);
         }
+
+        /// <summary>The houses where you are, as the game's house manager lists them; 0 when they can't be counted.</summary>
+        internal static int HousesHere()
+        {
+            try
+            {
+                var manager = Object.FindObjectOfType<BuyableHouseManager>();
+                var list = manager ? ManagerHouses(manager) : null;
+                return list == null ? 0 : list.Where(h => h).Distinct().Count();
+            }
+            catch (Exception e)
+            {
+                if (!countWarned) { countWarned = true; Plugin.L.LogWarning("Couldn't count the houses here: " + e.Message); }
+                return 0;
+            }
+        }
+
+        /// <summary>The houses in area <paramref name="i"/> of <see cref="AreaScenes"/>: counted when you're there, else the table's.</summary>
+        internal static int HousesIn(int i)
+        {
+            if (SceneManager.GetActiveScene().name == AreaScenes[i]) { int n = HousesHere(); if (n > 0) return n; }
+            return AreaHouses[i];
+        }
+
+        private static readonly AccessTools.FieldRef<BuyableHouseManager, List<BuyableHouse>> ManagerHouses =
+            AccessTools.FieldRefAccess<BuyableHouseManager, List<BuyableHouse>>("houses");
 
         /// <summary>
         /// Whether buying one more house adds it, for a player who owns <paramref name="count"/> here: the buy screen's own
@@ -25,7 +75,7 @@ namespace MultipleHouses
         /// </summary>
         internal static bool BuyAddsHouse(int count)
         {
-            int limit = WorldLimit;
+            int limit = AreaLimit;
             return count >= 1 && (limit == 0 || count < limit);
         }
 
@@ -54,7 +104,7 @@ namespace MultipleHouses
             {
                 if (Net.IsOnlineClient) return int.MaxValue;
                 if (!Active || !HasMod(UnlockerController(unlocker))) return 1;
-                int l = WorldLimit;
+                int l = AreaLimit;
                 return l == 0 ? int.MaxValue : Math.Max(l - 1, 1);
             }
             catch (Exception e)

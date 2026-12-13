@@ -9,6 +9,7 @@ using HarmonyLib;
 using ModdingToolkit;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace MHSelfTest
@@ -101,16 +102,35 @@ namespace MHSelfTest
             // teleport), as in the normal game. Try a few times.
             for (int attempt = 1; attempt <= 4 && !_ui; attempt++)
             {
+                // Space rebuilds a sign once a player is near it, so look it up again on every try and after the move.
+                var live = SignOf(h);
+                if (live) _found = live;
+                if (!_found) { it = FindSign(pc, h); while (it.MoveNext()) yield return it.Current; if (!_found) break; }
                 it = GoToSign(pc, _found); while (it.MoveNext()) yield return it.Current;
+                if (SceneManager.GetActiveScene().name != "WobblyIsland")
+                {
+                    yield return new WaitForSecondsRealtime(3f);
+                    live = SignOf(h);
+                    L.LogInfo($"[mhtest] '{h.name}' sign after the move: {(live ? live.GetInstanceID().ToString() : "none")} (was {(_found ? _found.GetInstanceID().ToString() : "destroyed")}), network object {(live && live.networkObject != null)}");
+                    if (live) _found = live;
+                    if (!_found) continue;
+                }
                 it = Enter(pc, _found); while (it.MoveNext()) yield return it.Current;
                 _ui = OpenScreen();
                 if (!_ui)
                 {
-                    L.LogInfo($"[mhtest] '{h.name}' sign didn't open (attempt {attempt}); driver {(_found.GetDriverController() ? _found.GetDriverController().name : "none")}");
+                    L.LogInfo($"[mhtest] '{h.name}' sign didn't open (attempt {attempt}); driver {Driver(_found)}");
                     yield return new WaitForSecondsRealtime(2f);
                 }
             }
             if (!_ui) Check($"sign screen of '{h.name}' opens", false);
+        }
+
+        // Who the game thinks is using the sign. Its chain (the sign's interact action's vehicle info) can be null.
+        private static string Driver(BuyHouseSign sign)
+        {
+            try { var d = sign.GetDriverController(); return d ? d.name : "none"; }
+            catch (Exception e) { return "unknown (" + e.GetType().Name + ")"; }
         }
 
         // Presses Buy on a house's sign screen and leaves the screen closed.
@@ -240,16 +260,16 @@ namespace MHSelfTest
             Check("this world's limit starts at 1", LimitSetting().Value == 1, LimitSetting().Value.ToString());
             Check("player starts with no house", Owned(pc).Count == 0, Names(Owned(pc)));
 
-            // The menu's choices: fair shares of the houses here for 2 to 4 players. Any number from the console.
-            var fair = AccessTools.Method(AccessTools.TypeByName("MultipleHouses.Plugin"), "FairShares");
-            var fargs = new object[] { 0 };
-            var shares = (System.Collections.IDictionary)fair.Invoke(null, fargs);
-            int nHouses = (int)fargs[0];
-            var shareText = string.Join(", ", shares.Keys.Cast<int>().Select(k => $"{k} for {string.Join("/", ((List<int>)shares[k]).Select(x => x.ToString()).ToArray())}").ToArray());
-            L.LogInfo($"[mhtest] fair shares of {nHouses} houses: {shareText}");
-            Check("the houses here are counted", nHouses == Houses().Count && nHouses > 0, $"{nHouses} counted, {Houses().Count} in the manager");
-            Check("each choice is the houses divided by its players, rounded down", shares.Count > 0 && shares.Keys.Cast<int>().All(k => ((List<int>)shares[k]).All(n => k == nHouses / n)), shareText);
+            // The menu's choices: 1, 2, 3, a fair share for 4, 3 or 2 players (island/Space), no limit. Any number from the console.
+            var scenes = AreaScenes(); var table = AreaHouses();
+            L.LogInfo($"[mhtest] area '{SceneManager.GetActiveScene().name}': {HousesHere()} houses; table {string.Join(", ", scenes.Select((a, i) => a + " " + table[i]).ToArray())}");
+            Check("the island is the table's first area", SceneManager.GetActiveScene().name == scenes[0], SceneManager.GetActiveScene().name);
+            Check("the houses here are counted, as many as the table says", HousesHere() == Houses().Count && HousesHere() == table[0], $"{HousesHere()} counted, {Houses().Count} in the manager, {table[0]} in the table");
+            CheckMenuValues("island");
+            yield return Run(SetLimit(-3));
+            Check("3 players on the island: its houses / 3", AreaLimit() == table[0] / 3, AreaLimit().ToString());
             yield return Run(SetLimit(7));
+            Check("a console number is the limit as it is", AreaLimit() == 7, AreaLimit().ToString());
             yield return Run(SetLimit(1));
 
             yield return Run(PickHouses(pc, 5, h => true));
@@ -294,6 +314,8 @@ namespace MHSelfTest
                 var rt = LocalRect((RectTransform)tg.transform); var rs = LocalRect((RectTransform)sell.transform); var rk = LocalRect((RectTransform)back.transform);
                 Check("toggle doesn't overlap Sell or Back", Overlap(rt, rs) < 2f && Overlap(rt, rk) < 2f, $"{Overlap(rt, rs):F1} / {Overlap(rt, rk):F1} units");
                 Check("toggle is in Sell's row, above Back", Mathf.Abs(rt.center.y - rs.center.y) < 1f && Mathf.Abs(rt.center.x - rk.center.x) < 1f);
+                var covered = CoveredText(_ui, tg);
+                Check("toggle covers no text", covered.Count == 0, string.Join("; ", covered.ToArray()));
                 Check("Sell is greyed out for a house you don't own", !sell.interactable);
                 Check("cursor: Back up -> toggle", back.FindSelectableOnUp() == tg, N(back.FindSelectableOnUp()));
                 Check("cursor: toggle down -> Back", tg.FindSelectableOnDown() == back, N(tg.FindSelectableOnDown()));
@@ -384,6 +406,8 @@ namespace MHSelfTest
                 Check("home button doesn't overlap Sell or Back", Overlap(rb, rs) < 2f && Overlap(rb, rk) < 2f, $"{Overlap(rb, rs):F1} / {Overlap(rb, rk):F1} units");
                 Check("home button sits inside the panel", bg && LocalRect(bg).Contains(rb.min) && LocalRect(bg).Contains(rb.max));
                 Check("home button is in Sell's row, above Back", Mathf.Abs(rb.center.y - rs.center.y) < 1f && Mathf.Abs(rb.center.x - rk.center.x) < 1f);
+                var hcovered = CoveredText(_ui, b);
+                Check("home button covers no text", hcovered.Count == 0, string.Join("; ", hcovered.ToArray()));
                 Check("cursor: Sell left -> home", sell.FindSelectableOnLeft() == b, N(sell.FindSelectableOnLeft()));
                 Check("cursor: home right -> Sell", b.FindSelectableOnRight() == sell, N(b.FindSelectableOnRight()));
                 Check("cursor: Back up -> home", back.FindSelectableOnUp() == b, N(back.FindSelectableOnUp()));

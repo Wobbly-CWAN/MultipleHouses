@@ -131,7 +131,7 @@ namespace MultipleHouses
                 var unlocker = pc.GetPlayerControllerUnlocker();
                 if (!house || !unlocker || unlocker.IsHouseUnlocked(house)) return true;
                 int count = unlocker.GetHousesUnlockedCount();
-                int limit = Limit.WorldLimit;
+                int limit = Limit.AreaLimit;
                 // With 0 or 1 houses at limit 1, the game's own "sell your house and buy this one?" is the normal game.
                 if (limit == 1 && count <= 1) return true;
 
