@@ -1,65 +1,54 @@
-# Wobbly Life mod template
+# Multiple Houses
 
-Starting point for a Wobbly Life mod (BepInEx 5) that depends on [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) and installs through CWAN. Click **Use this template** on GitHub to get your own copy.
+A Wobbly Life mod that lets you own more than one house.
 
-## Rename it
+In the normal game you can own one house at a time: buying another one offers to sell the one you have. With this mod, each world gets a house limit. Raise it, and you can buy houses up to that limit and keep all of them.
 
-1. Rename the folder `ExampleMod/`, the `ExampleMod.csproj` file and the `ExampleMod.netkan` file to your mod's name.
-2. In the csproj, set `AssemblyName`, `RootNamespace`, `Product` and `BepInExPluginGuid` (use something like `yourname.yourmod`). The DLL file name must equal the assembly name, or BepInEx will not load the mod.
-3. In `Plugin.cs`, fix the namespace. `[BepInPlugin]`, `[BepInDependency("cwan.moddingtoolkit")]` and `[TestedGameVersions]` must sit on the concrete class that derives `ToolkitMod`, not on a base class.
-4. In `.github/workflows/build.yml`, set `project:` and `mod-id:` to your names. `mod-id` must equal the assembly name.
-5. In the `.netkan`, set `identifier`, `name`, `abstract`, the `$kref` (your GitHub owner and repo), the license, and `find` (your mod-id).
-6. Put your own name in `LICENSE`, or swap in any license you like (see below). Keep the `.netkan` `license` field in step with it.
+With two or more houses, you pick which one is home. Home is where you start when the world loads, and where your pet sleeps. Open the sign in front of one of your houses and press **Make this my home**. By default home is the house you bought last, as in the normal game.
+
+## Install
+
+Install it with [CWAN](https://github.com/Wobbly-CWAN/CWAN), the Wobbly Life mod manager. It brings BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) along.
+
+By hand: install BepInEx 5 and ModdingToolkit 0.3.0 or later, then unzip the release so you get `BepInEx/plugins/MultipleHouses/MultipleHouses.dll`.
+
+## Settings
+
+Each world has its own limit, set in the world under pause > Mods > This world (player 1 on the host's PC):
+
+| Setting | Default | Choices |
+|---|---|---|
+| Houses each player can own | 1 (normal game) | 1, 2, 3, 5, no limit |
+
+Every world starts at 1, so nothing changes until you raise it. The limit counts per area: the island and Space separately. Lowering it never takes a house away; you just can't buy more until you've sold enough.
+
+At the limit, a short notice tells you how many houses you own and how many the world allows. To make room, sell a house at its own sign, as in the normal game.
+
+## Online
+
+The host's limit applies to everyone. Each player who wants more than one house needs the mod too: a player without it stays at one house, as in the normal game. In a game hosted by someone without the mod, everyone stays at one house.
+
+## Removing the mod
+
+Your houses stay yours, and so does the home you picked: the mod uses the game's own list of houses. Its only file is the world's limit, in the world's save folder, which the game ignores. Without the mod, buying another house goes back to the game's offer to sell your newest one.
+
+## Limits
+
+- For game 1.0 to 1.2. On other versions, 0.9.x included, the mod switches itself off and houses work as in the normal game.
+- The notice and the home button are in English. The notice's title and OK button use the game's own text.
+- A new home applies the next time the world loads.
+- Tested in single player by an automated in-game test on 1.0.0.3, 1.1.0.0 and 1.2.0.0 (both the Steam and the Crossplay builds where the version has them). Online play isn't tested yet.
 
 ## Build
 
-Needs the .NET SDK (8 or newer works; the project targets net472 through reference assemblies, so Windows and Linux both build it).
-
 ```
-dotnet build ExampleMod/ExampleMod.csproj -c Release
+dotnet build MultipleHouses/MultipleHouses.csproj -c Release
 ```
 
-The output is `ExampleMod/bin/Release/net472/ExampleMod.dll`. No game files are needed: the toolkit package brings BepInEx and the Unity modules, and you can patch game code by name with `AccessTools` (see the comment in `Plugin.cs`).
+It compiles against the `WobblyLife.GameLibs` package. To use your own game install instead, add `-p:WobblyLifeDir="<game folder>"`, and `-p:DeployToGame=true` to copy the build into it.
 
-### Compile against the game's types
-
-Pick one, both are described in `ExampleMod.csproj`:
-
-- `WobblyLife.GameLibs` NuGet package: flip the two `Condition="false"` blocks to `true`.
-- A local install, publicized at build time:
-  ```
-  dotnet build ExampleMod/ExampleMod.csproj -c Release -p:WobblyLifeDir="C:\Program Files (x86)\Steam\steamapps\common\Wobbly Life"
-  ```
-  Add `-p:DeployToGame=true` to also copy the build into `BepInEx/plugins/ExampleMod/` of that install. It never deploys unless you pass it.
-
-## Test in game
-
-Install BepInEx 5 and ModdingToolkit (through CWAN, or by hand), copy `ExampleMod.dll` into `BepInEx/plugins/ExampleMod/`, start the game and read `BepInEx/LogOutput.log`. The toolkit prints a banner listing the game version and every ToolkitMod it found.
-
-## Release
-
-Push a tag like `v0.1.0`. The workflow in `.github/workflows/build.yml` calls the org build, takes the version from the tag, and publishes a GitHub release with `ExampleMod-0.1.0.zip` (containing `ExampleMod/ExampleMod.dll`). Plain pushes and PRs only build.
-
-## Icon and screenshots
-
-CWAN shows an icon next to your mod in its list, and up to 5 screenshots in the mod's details.
-
-- Put `icon.png` (square, at least 128 px) and a `screenshots/` folder in this repo's root. Screenshots can be PNG, JPEG, WebP or BMP; CWAN uses the first 5 by file name, so name them `01-...`, `02-...`. Neither goes into the release zip.
-- Take screenshots at 16:9, for example with the game in a 1920×1080 window. Show what the mod does, in daylight, and leave out debug text and Steam or player names.
-- Convert them before committing, so the repo stays small and carries no photo metadata: `python3 scripts/media.py prepare <your-images> <out>` from a clone of [CWAN-NetKAN](https://github.com/Wobbly-CWAN/CWAN-NetKAN) (it needs Pillow: `pip install -r scripts/requirements.txt`).
-- Repos in the Wobbly-CWAN org are read automatically. For a repo anywhere else, add `media/<YourModId>/` to your CWAN-NetKAN pull request: either the images themselves, or a `links.yml` with their raw URLs (see CWAN-NetKAN's README).
-- Only add images you're allowed to share. CWAN keeps converted copies in [Wobbly-CWAN/CWAN-media](https://github.com/Wobbly-CWAN/CWAN-media).
-
-## Submit to CWAN
-
-Open a pull request to [Wobbly-CWAN/CWAN-NetKAN](https://github.com/Wobbly-CWAN/CWAN-NetKAN) that adds your `.netkan` under `NetKAN/`. The bot then picks up your releases automatically.
-
-## This repo's own CI
-
-`template-ci.yml` only runs in the template repository. It builds the sample against the toolkit's current `main` and asserts that no GameLibs package gets restored. Generated repos only get `build.yml`.
+Releases are built by CI: pushing a tag like `v1.0.0` publishes `MultipleHouses-1.0.0.zip`.
 
 ## License
 
-The template is [0BSD](LICENSE): do whatever you want with it, no attribution needed. Your mod can use any license. If you change it, update the `license` field in your `.netkan` too (CWAN accepts SPDX-style names such as `MIT`, `0BSD`, `LGPL-3.0`, `GPL-3.0`).
-
-ModdingToolkit itself is LGPL-3.0. Referencing it from a mod with a different license is fine, because mods link to the toolkit's DLL rather than copying its code.
+[LGPL-3.0](LICENSE).
