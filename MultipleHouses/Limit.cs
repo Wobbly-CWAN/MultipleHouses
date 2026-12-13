@@ -8,7 +8,7 @@ namespace MultipleHouses
     /// <summary>Who may own how many houses. Read on every check; nothing is cached across sessions.</summary>
     internal static class Limit
     {
-        private static readonly AccessTools.FieldRef<PlayerControllerUnlocker, PlayerController> UnlockerController =
+        internal static readonly AccessTools.FieldRef<PlayerControllerUnlocker, PlayerController> UnlockerController =
             AccessTools.FieldRefAccess<PlayerControllerUnlocker, PlayerController>("playerController");
 
         private static bool warned;
@@ -17,6 +17,16 @@ namespace MultipleHouses
         internal static int WorldLimit
         {
             get { int v = Plugin.HouseLimit.Value; return v < 0 ? 1 : v; }
+        }
+
+        /// <summary>
+        /// Whether buying one more house adds it, for a player who owns <paramref name="count"/> here: the buy screen's own
+        /// path (PurchasePrefix), not the normal game's swap or the notice. False for a first house, which is home anyway.
+        /// </summary>
+        internal static bool BuyAddsHouse(int count)
+        {
+            int limit = WorldLimit;
+            return count >= 1 && (limit == 0 || count < limit);
         }
 
         /// <summary>

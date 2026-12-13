@@ -4,7 +4,7 @@ A Wobbly Life mod that lets you own more than one house.
 
 In the normal game you can own one house at a time: buying another one offers to sell the one you have. With this mod, each world gets a house limit. Raise it, and you can buy houses up to that limit and keep all of them.
 
-With two or more houses, you pick which one is home. Home is where you start when the world loads, and where your pet sleeps. Open the sign in front of one of your houses and press **Make this my home**. By default home is the house you bought last, as in the normal game.
+Home is where you start when the world loads, and where your pet sleeps. Your first house is home. When you buy another one, its sign has a **Make this my home** switch: leave it at No and your home stays where it is, or switch it to Yes to move in. To change your mind later, open the sign of any house you own and press **Make this my home**.
 
 ## Install
 
@@ -18,7 +18,11 @@ Each world has its own limit, set in the world under pause > Mods > This world (
 
 | Setting | Default | Choices |
 |---|---|---|
-| Houses each player can own | 1 (normal game) | 1, 2, 3, 5, no limit |
+| Houses each player can own | 1 (normal game) | 1, a fair share for 4, 3 or 2 players, no limit |
+
+The fair shares split all the houses in the area between the players a world can hold (4 at most), rounded down. On the island in game 1.2 that's 23 houses, so the choices are 1, 5, 7, 11 and no limit. Older game versions get their own numbers from their own houses.
+
+For any other number, open the console (F6) and type `config cwan.multiplehouses Houses.Limit 8`, with any number from 0 (no limit) to 100. The setting page then shows that number first.
 
 Every world starts at 1, so nothing changes until you raise it. The limit counts per area: the island and Space separately. Lowering it never takes a house away; you just can't buy more until you've sold enough.
 
@@ -35,7 +39,7 @@ Your houses stay yours, and so does the home you picked: the mod uses the game's
 ## Limits
 
 - For game 1.0 to 1.2. On other versions, 0.9.x included, the mod switches itself off and houses work as in the normal game.
-- The notice and the home button are in English. The notice's title and OK button use the game's own text.
+- The notice and the home switch and button are in English. The notice's title and OK button use the game's own text.
 - A new home applies the next time the world loads. On 1.0.0.3 the game skips a save within 10 seconds of the last one, so a home chosen right after a save is written by the next one (the 5-minute autosave, or leaving the world).
 - Tested in single player by an automated in-game test on 1.0.0.3, 1.1.0.0 and 1.2.0.0 (both the Steam and the Crossplay builds where the version has them). Online play isn't tested yet.
 

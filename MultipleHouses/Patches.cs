@@ -15,7 +15,7 @@ namespace MultipleHouses
     /// <summary>
     /// The game allows one house in two places: the buy screen offers to sell your current house first (P1), and
     /// PlayerControllerUnlocker.UnlockHouse adds a house only while you own at most one (P2). The host charges before
-    /// adding, so P3 refuses a purchase over the limit before any money is taken. All four patches go in, or none.
+    /// adding, so P3 refuses a purchase over the limit before any money is taken. All the patches go in, or none.
     /// </summary>
     internal static class Patches
     {
@@ -51,7 +51,8 @@ namespace MultipleHouses
                 Need(AccessTools.Field(screen, f), "buy screen field " + f);
             Need(AccessTools.Field(typeof(PlayerControllerUnlocker), "playerController"), "unlocker's player");
 
-            h.Patch(unlock, transpiler: new HarmonyMethod(typeof(Patches), nameof(UnlockTranspiler)));
+            h.Patch(unlock, transpiler: new HarmonyMethod(typeof(Patches), nameof(UnlockTranspiler)),
+                postfix: new HarmonyMethod(typeof(Patches), nameof(UnlockPostfix)));
             h.Patch(buy, prefix: new HarmonyMethod(typeof(Patches), nameof(BuyPrefix)));
             h.Patch(purchase, prefix: new HarmonyMethod(typeof(Patches), nameof(PurchasePrefix)));
             h.Patch(show, postfix: new HarmonyMethod(typeof(Patches), nameof(ShowPostfix)));
@@ -83,6 +84,14 @@ namespace MultipleHouses
             }
             if (hits != 1) throw new InvalidOperationException($"UnlockHouse's house cap found {hits} times, expected once");
             return list;
+        }
+
+        // A house just added to a player: if they bought it from the sign without "Make this my home", their old home goes
+        // back to the end of the list. Runs on the buyer's own machine (on a client, when the host's unlock arrives).
+        private static void UnlockPostfix(PlayerControllerUnlocker __instance, Scene scene, Guid houseGUID, bool __result)
+        {
+            try { if (__result) HomeButton.AfterUnlock(__instance, scene, houseGUID); }
+            catch (Exception e) { Plugin.L.LogError("Keeping the old home after a purchase failed: " + e); }
         }
 
         // ---- P3: no charge for a house the player can't own ----
@@ -139,6 +148,7 @@ namespace MultipleHouses
                     __instance.StartCoroutine(NotEnoughMoney(__instance));
                     return false;
                 }
+                HomeButton.BeforeBuy(__instance, pc, house);
                 ___houseSign.Buy(pc);
                 if (___buyButton) ___buyButton.interactable = false;
                 return false;
@@ -158,9 +168,9 @@ namespace MultipleHouses
 
         // ---- the home button ----
 
-        private static void ShowPostfix(UIPlayerBasedHouseBuyHouse __instance, BuyHouseSign houseSign, Button ___sellButton, Button ___cancelButton)
+        private static void ShowPostfix(UIPlayerBasedHouseBuyHouse __instance, BuyHouseSign houseSign, Button ___sellButton, Button ___cancelButton, Button ___buyButton)
         {
-            try { HomeButton.OnShow(__instance, houseSign, ___sellButton, ___cancelButton); }
+            try { HomeButton.OnShow(__instance, houseSign, ___sellButton, ___cancelButton, ___buyButton); }
             catch (Exception e) { Plugin.L.LogError("Couldn't add the home button: " + e); }
         }
     }
