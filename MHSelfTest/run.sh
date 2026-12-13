@@ -21,7 +21,7 @@ HERE=$repo/MHSelfTest
 BK=$WORK/backups
 RUN=$WORK/mh-selftest/runs/$LABEL
 PFX="$STEAM_LIBRARY/steamapps/compatdata/1211020/pfx/drive_c/users/steamuser/AppData/LocalLow/RubberBandGames/Wobbly Life/CWAN"
-MODDLL=$repo/MultipleHouses/bin/Release/net472/MultipleHouses.dll
+MODDLL=${MODDLL:-$repo/MultipleHouses/bin/Release/net472/MultipleHouses.dll}   # MODDLL=<dll>: test another build (a release zip's)
 TEST=$HERE/bin/Release/net472/MHSelfTest.dll
 TK=${TK:?set TK in local.env: the ModdingToolkit.dll to deploy}
 PL="$COPY/BepInEx/plugins"
