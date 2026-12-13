@@ -1,0 +1,11 @@
+# Assembly|Type|kind|name|params (FullName, comma-separated; empty = none; * = any)
+Game|UIPlayerBasedHouseBuyHouse|method|TryPurchaseHouse_Internal|System.Boolean
+Game|UIPlayerBasedHouseBuyHouse|method|Show|BuyHouseSign
+Game|PlayerControllerUnlocker|method|UnlockHouse|UnityEngine.SceneManagement.Scene,System.Guid
+Game|BuyableHouse|method|Buy|PlayerController
+Game|UIPlayerBasedHouseBuyHouse|field|houseSign|
+Game|UIPlayerBasedHouseBuyHouse|field|buyButton|
+Game|UIPlayerBasedHouseBuyHouse|field|sellButton|
+Game|UIPlayerBasedHouseBuyHouse|field|cancelButton|
+Game|UIPlayerBasedHouseBuyHouse|field|moneyFormat|
+Game|PlayerControllerUnlocker|field|playerController|
