@@ -1,0 +1,6 @@
+# Game references Multiple Houses may lack on some builds. RefCheck --allow prints these as ALLOWED.
+
+# 0.9.6.5's buy screen is older: these are missing there, so the default patch group fails as a whole and the mod
+# switches itself off on that build (checked by the self-test's "off" run).
+Game|UIPlayerBasedHouseBuyHouse|field|moneyFormat
+Game|UIPlayerBasedHouseBuyHouse|method|TryPurchaseHouse_Internal|System.Boolean

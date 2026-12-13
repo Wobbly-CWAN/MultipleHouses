@@ -10,25 +10,28 @@ namespace MultipleHouses
     // the console). The default, 1, is the normal game. Home is where you start when the world loads: buying another house
     // keeps your home unless you tick "Make this my home" on its sign, and an owned house's sign has the same button.
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    [BepInDependency("cwan.moddingtoolkit", "0.3.0")]
+    [BepInDependency("cwan.moddingtoolkit", "0.4.0")]
     // The host decides; each player who wants extra houses needs the mod too (a player without it stays at one house).
     [ModNetwork(NetworkSide.Host)]
     [TestedGameVersions("1.0.0.3", "1.1.0.0", "1.2.0.0")]
     public class Plugin : ToolkitMod
     {
         internal static ManualLogSource L;
+        internal static Plugin Self;
         internal static WorldConfigFile World;
         internal static WorldSetting<int> HouseLimit;
 
         // The console takes any number from 0 (no limit) to MaxLimit, or a share; the menu then shows it first in its list.
         internal const int MaxLimit = 100;
 
-        // Patches.TryApply patches all or nothing, with its own Harmony instance.
-        protected override bool AutoPatch => false;
+        // The toolkit applies these as the mod's default patch group: all or nothing, on the Harmony id cwan.multiplehouses.
+        // Called from the base constructor, before Awake.
+        protected override void ApplyPatches(Harmony harmony) => Patches.ApplyAll(harmony);
 
         private void Awake()
         {
             L = Log;
+            Self = this;
             World = WorldConfig.For(this);
             HouseLimit = World.Bind("Houses", "Limit", 1,
                 "How many houses each player can own in this world, in each area (the island and Space separately). 1 is the normal game and 0 is no limit. -2, -3 or -4 is a fair share for 2, 3 or 4 players: each area's houses divided between them, rounded down.",
@@ -36,9 +39,10 @@ namespace MultipleHouses
 
             ModSettings.AddWorldPage(this, MyPluginInfo.PLUGIN_NAME, page =>
             {
+                // Off on this game version: the toolkit's note at the top of the page says so.
                 if (!Patches.Active)
                 {
-                    page.Note("Switched off on this game version: the code it changes is different here. Houses work as in the normal game.");
+                    page.Note("Houses work as in the normal game.");
                     return;
                 }
                 page.Choice("Houses each player can own", HouseLimit, Choices, LimitLabel);
@@ -62,7 +66,11 @@ namespace MultipleHouses
             return v.ToString();
         }
 
-        protected override void OnModLoaded() => Patches.TryApply(new Harmony(MyPluginInfo.PLUGIN_GUID));
+        protected override void OnModLoaded()
+        {
+            if (PatchesActive) L.LogInfo("House patches in.");
+            else L.LogError("Switched off on this game version; houses work as in the normal game.");
+        }
     }
 
     /// <summary>The limit's allowed values: 0 (no limit) to <see cref="Plugin.MaxLimit"/>, or -2 to -4 for a fair share.</summary>

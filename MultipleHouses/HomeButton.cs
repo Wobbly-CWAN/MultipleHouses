@@ -17,6 +17,7 @@ namespace MultipleHouses
     /// - a house you own, with two or more owned: "Make this my home" moves it to the end of the list.
     /// Only the order of the game's own list changes, and it's saved, so it stays if the mod is removed.
     /// </summary>
+    // TOOLKIT-GAP: ModUI.CloneButton (toolkit 0.4.1).
     internal static class HomeButton
     {
         internal const string CloneName = "Home Button (Multiple Houses)";

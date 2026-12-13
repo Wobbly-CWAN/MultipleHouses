@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Needs ModdingToolkit 0.4.0 or later. The toolkit now applies the mod's patches (all or nothing) and answers who has the mod online, instead of the mod's own code for both. Nothing should change in game: retested in single player by the automated in-game test; online play isn't tested yet.
+- On a game version where it switches itself off, the This world page says so in the toolkit's words, then "Houses work as in the normal game."
+
 ## 1.0.0
 
 - Each world gets a house limit, in pause > Mods > This world: 1 (the normal game), 2, 3, a fair share of each area's houses for 4, 3 or 2 players, or no limit. The limit counts per area, the island and Space separately, and a fair share is worked out per area: "4 players (5/2)" means 5 on the island and 2 in Space. Any number from 0 (no limit) to 100 from the console: `config cwan.multiplehouses Houses.Limit <number>` (-2 to -4 for the fair shares). Every world starts at 1.

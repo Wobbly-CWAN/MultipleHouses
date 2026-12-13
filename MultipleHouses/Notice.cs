@@ -3,6 +3,7 @@ using System;
 namespace MultipleHouses
 {
     /// <summary>One-button prompts on the player's own prompt canvas. Title and text are English; the OK button is the game's own (localized).</summary>
+    // TOOLKIT-GAP: ModNotify.Prompt (toolkit 0.4.1).
     internal static class Notice
     {
         internal static void AtLimit(UIPlayerBasedHouseBuyHouse screen, int count, int limit)

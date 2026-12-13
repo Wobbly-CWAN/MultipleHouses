@@ -20,27 +20,14 @@ namespace MultipleHouses
     internal static class Patches
     {
         /// <summary>True once every patch is in. False on a game version whose code differs (0.9.x, or a future update).</summary>
-        internal static bool Active { get; private set; }
+        internal static bool Active => Plugin.Self != null && Plugin.Self.PatchesActive;
 
-        internal static void TryApply(Harmony harmony)
-        {
-            try
-            {
-                ApplyAll(harmony);
-                Active = true;
-                Plugin.L.LogInfo("House patches in.");
-            }
-            catch (Exception e)
-            {
-                // A missing game type can also fail when ApplyAll is compiled; both land here.
-                try { harmony.UnpatchSelf(); } catch { }
-                Active = false;
-                Plugin.L.LogError("Switched off on this game version; houses work as in the normal game. " + e.GetBaseException().Message);
-            }
-        }
-
+        /// <summary>
+        /// Every patch, as the mod's default patch group (<see cref="Plugin.ApplyPatches"/>). A throw here, or a missing game type
+        /// when this is compiled, makes the toolkit remove all of them and log why.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ApplyAll(Harmony h)
+        internal static void ApplyAll(Harmony h)
         {
             var screen = typeof(UIPlayerBasedHouseBuyHouse);
             var purchase = Need(AccessTools.Method(screen, "TryPurchaseHouse_Internal", new[] { typeof(bool) }), "buy screen purchase");

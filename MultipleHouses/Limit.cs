@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using BepInEx.Logging;
 using System.Collections.Generic;
 using HarmonyLib;
 using ModdingToolkit;
@@ -13,8 +14,6 @@ namespace MultipleHouses
     {
         internal static readonly AccessTools.FieldRef<PlayerControllerUnlocker, PlayerController> UnlockerController =
             AccessTools.FieldRefAccess<PlayerControllerUnlocker, PlayerController>("playerController");
-
-        private static bool warned, countWarned;
 
         /// <summary>The most players one world holds (GameInstance.GetMaxAllowedPlayers_Game, 1.0.0.3 to 1.2.0.0).</summary>
         internal const int MaxPlayers = 4;
@@ -33,7 +32,8 @@ namespace MultipleHouses
         /// <summary>
         /// A setting turned into a limit (0 is no limit). -2 to -4 is a fair share for that many players: the area's houses
         /// divided between them, rounded down, and never below 1, also when the houses can't be counted. Any other value below
-        /// 0 is the normal game's 1 (the toolkit doesn't check values read from the file).
+        /// 0 is the normal game's 1. The setting can't hold one (LimitValues; the toolkit also checks values read from the file),
+        /// so that's only a fallback.
         /// </summary>
         internal static int Resolve(int setting, int houses)
         {
@@ -54,7 +54,7 @@ namespace MultipleHouses
             }
             catch (Exception e)
             {
-                if (!countWarned) { countWarned = true; Plugin.L.LogWarning("Couldn't count the houses here: " + e.Message); }
+                Plugin.L.LogOnce("count", "Couldn't count the houses here: " + e.Message);
                 return 0;
             }
         }
@@ -87,9 +87,7 @@ namespace MultipleHouses
         {
             get
             {
-                if (!Patches.Active || !Plugin.World.IsLoaded) return false;
-                if (Net.IsAuthority) return true;
-                return Net.IsOnlineClient && Net.Peers.Any(p => p.IsHost && p.ModVersions.ContainsKey(MyPluginInfo.PLUGIN_GUID));
+                return Patches.Active && Plugin.World.IsLoaded && Net.HostHasMod(MyPluginInfo.PLUGIN_GUID);
             }
         }
 
@@ -109,7 +107,7 @@ namespace MultipleHouses
             }
             catch (Exception e)
             {
-                if (!warned) { warned = true; Plugin.L.LogError("House limit check failed; using the normal game's: " + e); }
+                Plugin.L.LogOnce("limit", "House limit check failed; using the normal game's: " + e, LogLevel.Error);
                 return 1;
             }
         }
@@ -119,10 +117,7 @@ namespace MultipleHouses
         {
             if (!pc) return false;
             if (pc.IsLocal()) return true;
-            var player = Net.Players.FirstOrDefault(p => ReferenceEquals(p.GameController, pc));
-            if (player == null) return false;
-            if (player.IsLocal) return true;
-            return Net.Peers.Any(peer => peer.ConnectionId == player.ConnectionId && peer.ModVersions.ContainsKey(MyPluginInfo.PLUGIN_GUID));
+            return Net.PlayerFor(pc)?.HasMod(MyPluginInfo.PLUGIN_GUID) == true;
         }
     }
 }
