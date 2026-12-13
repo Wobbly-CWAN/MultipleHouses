@@ -1,6 +1,6 @@
 identifier: MultipleHouses
 name: Multiple Houses
-abstract: Own more than one house. Each world gets a house limit (the normal game's 1 by default), and an owned house's sign gets a button to make it your home.
+abstract: Own more than one house. Each world gets a house limit, counted per area (the island and Space), with fair shares for 2 to 4 players, and you choose which house is home.
 author: Wobbly-CWAN
 license: LGPL-3.0
 # Not 0.9.x: its buy screen and purchase flow are different.
