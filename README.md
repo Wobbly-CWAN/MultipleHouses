@@ -47,7 +47,7 @@ At the limit, a short notice tells you how many houses you own and how many the 
 
 ## Online
 
-The host's limit applies to everyone. Each player who wants more than one house needs the mod too: a player without it stays at one house, as in the normal game. In a game hosted by someone without the mod, everyone stays at one house.
+Tested on two PCs across all host/guest combinations (both modded, host-only, guest-only, vanilla host/guest, split-screen, and mixed versions). The host's limit applies to everyone. Each player who wants more than one house needs the mod too: a player without it stays at one house, as in the normal game, and receives a feed notice if a purchase is refused. Home-order changes sync to the host automatically. In a game hosted by someone without the mod, everyone stays at one house.
 
 ## Removing the mod
 
@@ -58,7 +58,7 @@ Your houses stay yours, and so does the home you picked: the mod uses the game's
 - For game 1.0 to 1.2. On other versions, 0.9.x included, the mod switches itself off and houses work as in the normal game.
 - The notice and the home switch and button are in English. The notice's OK button uses the game's own text.
 - A new home applies the next time the world loads. On 1.0.0.3 the game skips a save within 10 seconds of the last one, so a home chosen right after a save is written by the next one (the 5-minute autosave, or leaving the world).
-- Tested in single player by an automated in-game test on 1.0.0.3, 1.1.0.0 and 1.2.0.0 (both the Steam and the Crossplay builds where the version has them), on the island and in Space. Online play isn't tested yet.
+- Tested in single player by an automated in-game test on 1.0.0.3, 1.1.0.0 and 1.2.0.0 (both the Steam and the Crossplay builds where the version has them), on the island and in Space, and in two-PC online multiplayer on 1.2.0.0.
 
 ## Build
 

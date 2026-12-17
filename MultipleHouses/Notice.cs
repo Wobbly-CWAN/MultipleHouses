@@ -22,6 +22,19 @@ namespace MultipleHouses
         internal static void NewHome(UIPlayerBasedHouseBuyHouse screen) =>
             Show(screen, "New home", "This is now your home. You'll start here the next time you load this world.");
 
+        internal static void RefusedByHost(PlayerController pc, int count)
+        {
+            var player = pc ? Net.PlayerFor(pc) : null;
+            if (player == null) return;
+            int limit = Limit.AreaLimit;
+            string text = limit == 1
+                ? $"House purchase refused: you own {count} houses here, and this world allows 1."
+                : limit > 0 && count >= limit
+                    ? $"House purchase refused: you own {count} houses here, and this world allows {limit}."
+                    : "House purchase refused: you need Multiple Houses installed to own more than one house here.";
+            ModNotify.Show(Plugin.Self, player, ModNotifyPlace.Feed, text, new ModNotifyOptions { Seconds = 15f });
+        }
+
         private static void Show(UIPlayerBasedHouseBuyHouse screen, string title, string text)
         {
             Plugin.L.LogInfo($"[notice] {title}: {text}");

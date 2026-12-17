@@ -95,6 +95,7 @@ namespace MultipleHouses
                 int count = unlocker.GetHousesUnlockedCount(scene);
                 if (count <= Limit.MaxCountBeforeAdd(unlocker)) return true;
                 Plugin.L.LogInfo($"Refused a house for a player who owns {count} here: over this world's limit, or their game has no Multiple Houses.");
+                Notice.RefusedByHost(playerController, count);
                 __result = false;
                 return false;
             }

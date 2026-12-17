@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
@@ -20,6 +21,58 @@ namespace MultipleHouses
     internal static class HomeButton
     {
         private const string MakeHome = "Make this my home", IsHomeText = "This is your home";
+        private static ModChannel _channel;
+
+        internal static void Init()
+        {
+            _channel = Net.Channel(Plugin.Self, "home");
+            if (_channel != null) _channel.Received += OnHomeMessage;
+        }
+
+        private static void SyncHomeToHost(PlayerController pc, Scene scene, Guid homeGuid)
+        {
+            if (Net.IsAuthority || _channel == null || !pc) return;
+            var player = Net.PlayerFor(pc);
+            if (player == null) return;
+            using (var ms = new MemoryStream())
+            using (var bw = new BinaryWriter(ms))
+            {
+                bw.Write((byte)1);
+                bw.Write(player.LocalPlayerId);
+                bw.Write(scene.name ?? "");
+                bw.Write(homeGuid.ToByteArray());
+                _channel.SendToHost(ms.ToArray());
+            }
+        }
+
+        private static void OnHomeMessage(ModPeer from, byte[] data)
+        {
+            if (!Net.IsAuthority || from == null || data == null || data.Length < 22) return;
+            try
+            {
+                using (var br = new BinaryReader(new MemoryStream(data)))
+                {
+                    if (br.ReadByte() != 1) return;
+                    int localId = br.ReadInt32();
+                    string sceneName = br.ReadString();
+                    var guidBytes = br.ReadBytes(16);
+                    if (guidBytes.Length != 16) return;
+                    var homeGuid = new Guid(guidBytes);
+                    PlayerController pc = null;
+                    foreach (var p in Net.Players)
+                        if (p.ConnectionId == from.ConnectionId && p.LocalPlayerId == localId && p.GameController is PlayerController c && c)
+                        { pc = c; break; }
+                    if (!pc) return;
+                    var scene = string.IsNullOrEmpty(sceneName) ? SceneManager.GetActiveScene() : SceneManager.GetSceneByName(sceneName);
+                    if (!scene.IsValid()) scene = SceneManager.GetActiveScene();
+                    var list = HousesOf(pc, scene);
+                    if (list == null || !list.Remove(homeGuid)) return;
+                    list.Add(homeGuid);
+                    Plugin.L.LogInfo($"Synced home {homeGuid} for remote player {from.Name} (#{localId + 1}) in '{scene.name}'.");
+                }
+            }
+            catch (Exception e) { Plugin.L.LogError("Applying remote player's home order failed: " + e); }
+        }
 
         // The toggle's state, per screen (the game makes a fresh screen each time a sign is entered).
         private static readonly ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, StrongBox<bool>> Choices =
@@ -156,11 +209,13 @@ namespace MultipleHouses
         /// <summary>Moves the house to the end of the player's own list (home) and saves. Takes effect at the next world load.</summary>
         internal static bool Set(PlayerController pc, BuyableHouse house)
         {
-            var list = HousesOf(pc, SceneManager.GetActiveScene());
+            var scene = SceneManager.GetActiveScene();
+            var list = HousesOf(pc, scene);
             var guid = house.GetHouseGUID();
             if (list == null || !list.Remove(guid)) return false;
             list.Add(guid);
             Save();
+            SyncHomeToHost(pc, scene, guid);
             Plugin.L.LogInfo($"Home is now '{house.name}' ({guid}); saving.");
             return true;
         }
@@ -194,6 +249,7 @@ namespace MultipleHouses
             if (list == null || !list.Remove(bought.KeepHome)) return;
             list.Add(bought.KeepHome);
             Save();
+            SyncHomeToHost(pc, scene, bought.KeepHome);
             Plugin.L.LogInfo($"Bought house {houseGUID}; home stays {bought.KeepHome}; saving.");
         }
     }

@@ -32,6 +32,7 @@ namespace MultipleHouses
         {
             L = Log;
             Self = this;
+            HomeButton.Init();
             World = WorldConfig.For(this);
             HouseLimit = World.Bind("Houses", "Limit", 1,
                 "How many houses each player can own in this world, in each area (the island and Space separately). 1 is the normal game and 0 is no limit. -2, -3 or -4 is a fair share for 2, 3 or 4 players: each area's houses divided between them, rounded down.",
