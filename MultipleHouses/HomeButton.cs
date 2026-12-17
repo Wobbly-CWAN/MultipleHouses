@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using TMPro;
+using ModdingToolkit;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -17,15 +17,17 @@ namespace MultipleHouses
     /// - a house you own, with two or more owned: "Make this my home" moves it to the end of the list.
     /// Only the order of the game's own list changes, and it's saved, so it stays if the mod is removed.
     /// </summary>
-    // TOOLKIT-GAP: ModUI.CloneButton (toolkit 0.4.1).
     internal static class HomeButton
     {
-        internal const string CloneName = "Home Button (Multiple Houses)";
         private const string MakeHome = "Make this my home", IsHomeText = "This is your home";
 
         // The toggle's state, per screen (the game makes a fresh screen each time a sign is entered).
         private static readonly ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, StrongBox<bool>> Choices =
             new ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, StrongBox<bool>>();
+
+        // The button on each screen, so a screen shown again gets a fresh one.
+        private static readonly ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, ModUIButton> Buttons =
+            new ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, ModUIButton>();
 
         // Purchases sent from a sign, until the house arrives in the buyer's list. KeepHome is the home to keep, or empty
         // when the new house is to be home.
@@ -39,8 +41,7 @@ namespace MultipleHouses
         internal static void OnShow(UIPlayerBasedHouseBuyHouse screen, BuyHouseSign sign, Button sell, Button back, Button buy)
         {
             if (!Patches.Active || !screen || !sign || !sell || !back || !buy) return;
-            var old = sell.transform.parent ? sell.transform.parent.Find(CloneName) : null;
-            if (old) Object.Destroy(old.gameObject);
+            if (Buttons.TryGetValue(screen, out var old)) { old.Dispose(); Buttons.Remove(screen); }
             var pc = screen.GetPlayerController();
             var house = sign.GetBuyableHouse();
             var unlocker = pc ? pc.GetPlayerControllerUnlocker() : null;
@@ -54,77 +55,69 @@ namespace MultipleHouses
                 return;
             }
 
-            var button = CloneSell(sell, back);
-            if (owned) ForOwnedHouse(screen, pc, house, unlocker, button, sell, back);
-            else ForPurchase(screen, button, sell, back, buy);
+            if (owned) ForOwnedHouse(screen, pc, house, unlocker, sell, back);
+            else ForPurchase(screen, sell, back, buy);
         }
 
-        private static Button CloneSell(Button sell, Button back)
+        // The toolkit's copy of Sell, placed by hand (Manual): Sell's size, centred over Back, as Sell's next sibling.
+        private static ModUIButton Make(UIPlayerBasedHouseBuyHouse screen, Button sell, Button back, string label, Action onClick)
         {
-            var staging = new GameObject("Multiple Houses staging");
-            staging.SetActive(false);   // no Awake/OnEnable (localizers) on the copy until it's fixed
-            try
+            var made = ModUI.CloneButton(Plugin.Self, sell, label, onClick, ModUIPlacement.Manual);
+            if (!made.Active)
             {
-                var go = Object.Instantiate(sell.gameObject, staging.transform, false);
-                go.name = CloneName;
-                foreach (var c in go.GetComponentsInChildren<Component>(true))
-                    if (c && c.GetType().Name.IndexOf("Locali", StringComparison.OrdinalIgnoreCase) >= 0) Object.DestroyImmediate(c);
-                var button = go.GetComponent<Button>();
-                button.onClick = new Button.ButtonClickedEvent();
-                go.transform.SetParent(sell.transform.parent, false);
-                go.transform.SetSiblingIndex(sell.transform.GetSiblingIndex() + 1);
-                var rt = (RectTransform)go.transform;
-                var b = (RectTransform)back.transform;
-                float backCentre = b.localPosition.x + b.rect.center.x;
-                rt.localPosition = new Vector3(backCentre - rt.rect.center.x, sell.transform.localPosition.y, sell.transform.localPosition.z);
-                return button;
+                Plugin.L.LogWarning("Couldn't make the home button: " + made.Error);
+                return null;
             }
-            finally { Object.Destroy(staging); }
+            Buttons.Remove(screen);
+            Buttons.Add(screen, made);
+            var rt = (RectTransform)made.Button.transform;
+            var b = (RectTransform)back.transform;
+            float backCentre = b.localPosition.x + b.rect.center.x;
+            rt.localPosition = new Vector3(backCentre - rt.rect.center.x, sell.transform.localPosition.y, sell.transform.localPosition.z);
+            return made;
         }
 
         // Buying: the toggle. Sell is greyed out for a house you don't own, so the arrows go Back <-> toggle (up/down),
         // toggle <-> Buy (left/right, and Buy's up/down).
-        private static void ForPurchase(UIPlayerBasedHouseBuyHouse screen, Button toggle, Button sell, Button back, Button buy)
+        private static void ForPurchase(UIPlayerBasedHouseBuyHouse screen, Button sell, Button back, Button buy)
         {
             var choice = Choices.GetOrCreateValue(screen);
             choice.Value = false;
-            SetLabel(toggle, ToggleText(false));
+            ModUIButton handle = null;
+            handle = Make(screen, sell, back, ToggleText(false), () =>
+            {
+                choice.Value = !choice.Value;
+                handle.Label = ToggleText(choice.Value);
+            });
+            if (handle == null) return;
+            var toggle = handle.Button;
             toggle.interactable = true;
             Selectable side = sell.IsInteractable() && sell.gameObject.activeInHierarchy ? (Selectable)sell : buy;
             toggle.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = side, selectOnRight = side, selectOnUp = back, selectOnDown = back };
             var bn = back.navigation; bn.mode = Navigation.Mode.Explicit; bn.selectOnUp = toggle; bn.selectOnDown = toggle; back.navigation = bn;
             if (side == buy) { var un = buy.navigation; un.mode = Navigation.Mode.Explicit; un.selectOnUp = toggle; un.selectOnDown = toggle; buy.navigation = un; }
             else { var sn = sell.navigation; sn.mode = Navigation.Mode.Explicit; sn.selectOnLeft = toggle; sn.selectOnRight = toggle; sell.navigation = sn; }
-            toggle.onClick.AddListener(() =>
-            {
-                choice.Value = !choice.Value;
-                SetLabel(toggle, ToggleText(choice.Value));
-            });
         }
 
         // An owned house: "Make this my home", or "This is your home" (greyed out) if it already is.
         private static void ForOwnedHouse(UIPlayerBasedHouseBuyHouse screen, PlayerController pc, BuyableHouse house,
-            PlayerControllerUnlocker unlocker, Button home, Button sell, Button back)
+            PlayerControllerUnlocker unlocker, Button sell, Button back)
         {
-            var sellNav = sell.navigation;
-            var backNav = back.navigation;
             if (unlocker.GetLastHouseBrought() == house)
             {
-                ShowAsHome(home);
+                var already = Make(screen, sell, back, IsHomeText, () => { });
+                if (already != null) ShowAsHome(already);
                 return;
             }
-            SetLabel(home, MakeHome);
-            home.interactable = true;
-            home.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = sell, selectOnRight = sell, selectOnUp = back, selectOnDown = back };
-            var sn = sellNav; sn.mode = Navigation.Mode.Explicit; sn.selectOnLeft = home; sn.selectOnRight = home; sell.navigation = sn;
-            var bn = backNav; bn.mode = Navigation.Mode.Explicit; bn.selectOnUp = home; bn.selectOnDown = home; back.navigation = bn;
-
-            home.onClick.AddListener(() =>
+            var sellNav = sell.navigation;
+            var backNav = back.navigation;
+            ModUIButton handle = null;
+            handle = Make(screen, sell, back, MakeHome, () =>
             {
                 try
                 {
                     if (!Set(pc, house)) return;
-                    ShowAsHome(home);
+                    ShowAsHome(handle);
                     sell.navigation = sellNav;
                     back.navigation = backNav;
                     screen.SetSelected(back.gameObject);
@@ -132,18 +125,21 @@ namespace MultipleHouses
                 }
                 catch (Exception e) { Plugin.L.LogError("Making this house home failed: " + e); }
             });
+            if (handle == null) return;
+            var home = handle.Button;
+            home.interactable = true;
+            home.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = sell, selectOnRight = sell, selectOnUp = back, selectOnDown = back };
+            var sn = sellNav; sn.mode = Navigation.Mode.Explicit; sn.selectOnLeft = home; sn.selectOnRight = home; sell.navigation = sn;
+            var bn = backNav; bn.mode = Navigation.Mode.Explicit; bn.selectOnUp = home; bn.selectOnDown = home; back.navigation = bn;
         }
 
-        private static void ShowAsHome(Button home)
+        private static void ShowAsHome(ModUIButton home)
         {
-            SetLabel(home, IsHomeText);
-            home.interactable = false;
-            home.navigation = new Navigation { mode = Navigation.Mode.None };
-        }
-
-        private static void SetLabel(Button b, string text)
-        {
-            foreach (var t in b.GetComponentsInChildren<TMP_Text>(true)) t.text = text;
+            home.Label = IsHomeText;
+            var b = home.Button;
+            if (!b) return;
+            b.interactable = false;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
         }
 
         private static List<Guid> HousesOf(PlayerController pc, Scene scene) =>

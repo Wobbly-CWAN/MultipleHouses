@@ -212,8 +212,11 @@ namespace MHSelfTest
 
         private static Button Clone(UIPlayerBasedHouseBuyHouse ui)
         {
-            var t = ui ? ui.transform.Find("Home Button (Multiple Houses)") : null;
-            return t ? t.GetComponent<Button>() : null;
+            // The mod's button is the toolkit's copy of Sell (ModUI.CloneButton), a child of the sign screen named "<label> (ModdingToolkit)".
+            if (!ui) return null;
+            foreach (Transform t in ui.transform)
+                if (t.name.EndsWith(" (ModdingToolkit)", StringComparison.Ordinal) && t.GetComponent<Button>()) return t.GetComponent<Button>();
+            return null;
         }
 
         private static string Label(Button b) => b ? b.GetComponentInChildren<TMP_Text>(true)?.text ?? "" : "";

@@ -1,9 +1,11 @@
-using System;
+using ModdingToolkit;
 
 namespace MultipleHouses
 {
-    /// <summary>One-button prompts on the player's own prompt canvas. Title and text are English; the OK button is the game's own (localized).</summary>
-    // TOOLKIT-GAP: ModNotify.Prompt (toolkit 0.4.1).
+    /// <summary>
+    /// One-button prompts (the game's own, with its OK) for the buyer, in their own view. The sign screen is always on the
+    /// buyer's own PC, so the player is always a local one (split-screen included). Title and text are English.
+    /// </summary>
     internal static class Notice
     {
         internal static void AtLimit(UIPlayerBasedHouseBuyHouse screen, int count, int limit)
@@ -23,21 +25,24 @@ namespace MultipleHouses
         private static void Show(UIPlayerBasedHouseBuyHouse screen, string title, string text)
         {
             Plugin.L.LogInfo($"[notice] {title}: {text}");
-            var ui = screen ? screen.GetPlayerBasedUI() : null;
-            var canvas = ui ? ui.GetUIPromptCanvas() : null;
-            if (!canvas) return;
-            canvas.ShowPrompt(title, text, new PromptButtonAction(GameText(e => e.ui_ok.GetLocalizedString(), "OK"), null));
+            var pc = screen ? screen.GetPlayerController() : null;
+            var player = pc ? Net.PlayerFor(pc) : null;
+            if (player == null) { Plugin.L.LogWarning($"[notice] '{title}': no toolkit player for this screen; not shown."); return; }
+            ModNotify.Prompt(Plugin.Self, player, title, text, null, a => OnDone(title, text, player, a));
         }
 
-        private static string GameText(Func<WobblyNetworkErrorData, string> read, string fallback)
+        // The prompt wasn't shown (toolkit prompts off on this game version, the player gone): the player still gets
+        // the text, as a line in their feed. A prompt that was shown and ended some other way needs nothing.
+        private static void OnDone(string title, string text, ModPlayer player, ModPromptAnswer answer)
         {
-            try
-            {
-                var errors = UnitySingleton<PersistentContentManager>.Instance.GetErrorData();
-                var s = errors ? read(errors) : null;
-                return string.IsNullOrEmpty(s) ? fallback : s;
-            }
-            catch { return fallback; }
+            if (answer.How == ModPromptEnd.NotShown || answer.How == ModPromptEnd.Failed)
+                Fallback(player, title, text, answer.How.ToString());
+        }
+
+        private static void Fallback(ModPlayer player, string title, string text, string why)
+        {
+            Plugin.L.LogWarning($"[notice] '{title}' couldn't be shown as a prompt ({why}); showing it in the feed.");
+            ModNotify.Show(Plugin.Self, player, ModNotifyPlace.Feed, title + ": " + text, new ModNotifyOptions { Seconds = 15f });
         }
     }
 }

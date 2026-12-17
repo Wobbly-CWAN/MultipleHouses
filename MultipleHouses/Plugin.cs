@@ -10,7 +10,7 @@ namespace MultipleHouses
     // the console). The default, 1, is the normal game. Home is where you start when the world loads: buying another house
     // keeps your home unless you tick "Make this my home" on its sign, and an owned house's sign has the same button.
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    [BepInDependency("cwan.moddingtoolkit", "0.4.0")]
+    [BepInDependency("cwan.moddingtoolkit", "0.4.5")]
     // The host decides; each player who wants extra houses needs the mod too (a player without it stays at one house).
     [ModNetwork(NetworkSide.Host)]
     [TestedGameVersions("1.0.0.3", "1.1.0.0", "1.2.0.0")]

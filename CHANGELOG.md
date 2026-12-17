@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Needs ModdingToolkit 0.4.5 or later. The notices ("House limit reached", "New home") are now shown by the toolkit, and the "Make this my home" button is made by it. They should look and work as before. If a notice can't be shown as a prompt, it appears in the player's feed instead.
+- Not retested online.
+
 ## 1.0.1
 
 - Needs ModdingToolkit 0.4.0 or later. The toolkit now applies the mod's patches (all or nothing) and answers who has the mod online, instead of the mod's own code for both. Nothing should change in game: retested in single player by the automated in-game test; online play isn't tested yet.

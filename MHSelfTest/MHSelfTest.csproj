@@ -17,7 +17,7 @@
     <Error Text="Pass -p:WobblyLifeDir=&lt;game copy&gt; (a game copy with Wobbly Life_EOS_Data)." />
   </Target>
   <ItemGroup>
-    <PackageReference Include="WobblyCWAN.ModdingToolkit" Version="0.3.*" />
+    <PackageReference Include="WobblyCWAN.ModdingToolkit" Version="0.4.5" />
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" ExcludeAssets="runtime" />

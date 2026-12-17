@@ -19,7 +19,7 @@ Home is where you start when the world loads, and where your pet sleeps. Your fi
 
 Install it with [CWAN](https://github.com/Wobbly-CWAN/CWAN), the Wobbly Life mod manager. It brings BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) along.
 
-By hand: install BepInEx 5 and ModdingToolkit 0.4.0 or later, then unzip the release so you get `BepInEx/plugins/MultipleHouses/MultipleHouses.dll`.
+By hand: install BepInEx 5 and ModdingToolkit 0.4.5 or later, then unzip the release so you get `BepInEx/plugins/MultipleHouses/MultipleHouses.dll`.
 
 ## Settings
 
