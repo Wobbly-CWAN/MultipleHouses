@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The two-machine network test for Multiple Houses, on the testing kit's network mode. Never released.
+       Build (the kit and toolkit are your own builds, never the game's):
+         dotnet build ModdingToolkit/src/ModdingToolkit.Testing -c Release -o <tmp>/kit
+         dotnet build MHNetTest -c Release -p:WobblyLifeDir=<a game 1.2 copy with Wobbly Life_EOS_Data> -p:ToolkitDll=<tmp>/kit/ModdingToolkit.dll -p:KitDll=<tmp>/kit/ModdingToolkit.Testing.dll
+       One DLL serves every pairing: it reaches the mod only by name, so it also runs beside Multiple Houses 1.0.1 on
+       toolkit 0.4.4. To check that it uses nothing newer than 0.4.4, build it against that DLL:
+         -p:ToolkitDll=~/.nuget/packages/wobblycwan.moddingtoolkit/0.4.4/lib/net472/ModdingToolkit.dll (the kit stays as it is). -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>MHNetTest</AssemblyName>
+    <RootNamespace>MHNetTest</RootNamespace>
+    <Product>MHNetTest</Product>
+    <Version>0.0.1</Version>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);BepInEx001</NoWarn>
+    <GameManaged>$(WobblyLifeDir)/Wobbly Life_EOS_Data/Managed</GameManaged>
+  </PropertyGroup>
+
+  <Target Name="NeedInputs" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(WobblyLifeDir)' == ''" Text="Pass -p:WobblyLifeDir=&lt;game copy&gt; (a game 1.2 copy with Wobbly Life_EOS_Data)." />
+    <Error Condition="'$(ToolkitDll)' == ''" Text="Pass -p:ToolkitDll=&lt;ModdingToolkit.dll&gt;." />
+    <Error Condition="'$(KitDll)' == ''" Text="Pass -p:KitDll=&lt;ModdingToolkit.Testing.dll&gt;." />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.62" IncludeAssets="compile" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" ExcludeAssets="runtime" />
+    <Reference Include="ModdingToolkit" HintPath="$(ToolkitDll)" Private="false" />
+    <Reference Include="ModdingToolkit.Testing" HintPath="$(KitDll)" Private="false" />
+    <Reference Include="Game" HintPath="$(GameManaged)/Game.dll" Private="false" Publicize="true" />
+    <Reference Include="Utils" HintPath="$(GameManaged)/Utils.dll" Private="false" Publicize="true" />
+    <Reference Include="HawkNetworking" HintPath="$(GameManaged)/HawkNetworking.dll" Private="false" Publicize="true" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameManaged)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManaged)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Unity.Addressables" HintPath="$(GameManaged)/Unity.Addressables.dll" Private="false" />
+    <Reference Include="Unity.ResourceManager" HintPath="$(GameManaged)/Unity.ResourceManager.dll" Private="false" />
+  </ItemGroup>
+</Project>
