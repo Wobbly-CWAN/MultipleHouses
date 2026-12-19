@@ -188,8 +188,10 @@ namespace MultipleHouses
             var home = handle.Button;
             home.interactable = true;
             home.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = sell, selectOnRight = sell, selectOnUp = back, selectOnDown = back };
-            var sn = sellNav; sn.mode = Navigation.Mode.Explicit; sn.selectOnLeft = home; sn.selectOnRight = home; sell.navigation = sn;
-            var bn = backNav; bn.mode = Navigation.Mode.Explicit; bn.selectOnUp = home; bn.selectOnDown = home; back.navigation = bn;
+            // Fresh copies from the getters, not sellNav/backNav: on Game Pass Navigation is a class in the interop, so a
+            // copy by assignment is the same object, and the saved arrows would point at the home button too.
+            var sn = sell.navigation; sn.mode = Navigation.Mode.Explicit; sn.selectOnLeft = home; sn.selectOnRight = home; sell.navigation = sn;
+            var bn = back.navigation; bn.mode = Navigation.Mode.Explicit; bn.selectOnUp = home; bn.selectOnDown = home; back.navigation = bn;
         }
 
         private static void ShowAsHome(ModUIButton home)
