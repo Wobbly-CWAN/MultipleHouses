@@ -172,7 +172,7 @@ namespace MHNetTest
         private static IEnumerator CopyHas(int player, string house, Outcome o)
         {
             var h = HouseNamed(house);
-            yield return Until(() => h && Owned(RemotePc(player)).Contains(h.GetHouseGUID()), 12f, o);
+            yield return Until(() => h && Owned(RemotePc(player)).Contains(h.GetHouseGUID().ToGuid()), 12f, o);
         }
 
         // ================================================================== MH-01 .. MH-14, pairing A
@@ -349,7 +349,7 @@ namespace MHNetTest
                 C(id, "host", $"its copy of P2's list has {i} houses after P2's buy {i}", o.Ok && Owned(p2).Count == i, $"[{HostList(1)}]");
             }
             yield return DoStep("buy", id, 1, "mh08-p2-4", _hs[3], "expect=limit;allows=3");
-            C(id, "host", "separate copies per controller: P1's has 3 (its own), P2's has 3 (its own)", Owned(p1).Count == 3 && Owned(p2).Count == 3 && !Owned(p1).Contains(HouseNamed(_hs[4]).GetHouseGUID()),
+            C(id, "host", "separate copies per controller: P1's has 3 (its own), P2's has 3 (its own)", Owned(p1).Count == 3 && Owned(p2).Count == 3 && !Owned(p1).Contains(HouseNamed(_hs[4]).GetHouseGUID().ToGuid()),
                 $"P1 [{HostList(0)}], P2 [{HostList(1)}]");
             C(id, "host", "no 'Refused a house' line for P2's buys", !Refused(_mark));
             yield return StepFor(0, "snap", "key=mh08-p1", 40f);
@@ -388,7 +388,7 @@ namespace MHNetTest
             if (!_signOk) yield break;
             var pc = RemotePc(0);
             var gone = new Outcome();
-            yield return Until(() => !Owned(pc).Contains(HouseNamed(_hs[1]).GetHouseGUID()), 12f, gone);
+            yield return Until(() => !Owned(pc).Contains(HouseNamed(_hs[1]).GetHouseGUID().ToGuid()), 12f, gone);
             C(id, "host", $"{_hs[1]} is gone from its copy of the client's list", gone.Ok, $"[{HostList(0)}]");
             C(id, "host", $"the client's controller no longer owns {_hs[1]}", !OwnersOf(HouseNamed(_hs[1])).Contains(pc), $"{OwnersOf(HouseNamed(_hs[1])).Count} owners");
             C(id, "host", "the other houses are still owned by the client's controller", OwnersOf(HouseNamed(_hs[0])).Contains(pc) && OwnersOf(HouseNamed(_hs[2])).Contains(pc), $"[{HostList(0)}]");

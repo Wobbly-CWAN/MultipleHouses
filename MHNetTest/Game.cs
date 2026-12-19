@@ -18,10 +18,9 @@ namespace MHNetTest
     {
         // ================================================================== Multiple Houses, by name
 
-        private static BepInEx.PluginInfo ModInfo => BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(ModGuid, out var p) ? p : null;
-        private static bool ModLoaded => ModInfo != null;
-        private static Version ModVersion => ModInfo?.Metadata.Version ?? new Version(0, 0);
-        private static Type MhType(string name) => ModInfo?.Instance?.GetType().Assembly.GetType("MultipleHouses." + name);
+        private static bool ModLoaded => PluginLoaded(ModGuid);
+        private static Version ModVersion => Version.TryParse(PluginVersion(ModGuid) ?? "", out var v) ? v : new Version(0, 0);
+        private static Type MhType(string name) => PluginInstance(ModGuid)?.GetType().Assembly.GetType("MultipleHouses." + name);
 
         private static bool ModPatchesOn()
         {
@@ -44,7 +43,7 @@ namespace MHNetTest
         private static List<BuyableHouse> Houses()
         {
             var m = UnitySingleton<BuyableHouseManager>.Instance;
-            return m && m.houses != null ? m.houses.Where(h => h).ToList() : new List<BuyableHouse>();
+            return m && m.houses != null ? Ed.Items(m.houses).Where(h => h).ToList() : new List<BuyableHouse>();
         }
 
         private static BuyableHouse HouseNamed(string name) => Houses().FirstOrDefault(h => h.name == name);
@@ -60,14 +59,14 @@ namespace MHNetTest
         private static string NamesOf(IEnumerable<Guid> gs)
         {
             var houses = Houses();
-            return string.Join(",", gs.Select(g => houses.FirstOrDefault(h => h.GetHouseGUID() == g)?.name ?? g.ToString().Substring(0, 8)));
+            return string.Join(",", gs.Select(g => houses.FirstOrDefault(h => h.GetHouseGUID().ToGuid() == g)?.name ?? g.ToString().Substring(0, 8)));
         }
 
         /// <summary>A player's house list in the active scene, as this machine holds it (for a remote player on the host: the host's copy).</summary>
         private static List<Guid> Owned(PlayerController pc)
         {
             var l = pc ? pc.GetPlayerPersistentData()?.HousesData?.GetHouses(SceneManager.GetActiveScene()) : null;
-            return l == null ? new List<Guid>() : l.ToList();
+            return Ed.Guids(l);
         }
 
         private static int Money(PlayerController pc) => pc ? pc.GetPlayerControllerEmployment().GetLocalMoney() : -1;
@@ -75,12 +74,10 @@ namespace MHNetTest
         /// <summary>The scene's house list for the other area ("WobblyIsland" or "Space"), as held on this machine.</summary>
         private static List<Guid> OwnedIn(PlayerController pc, string scene)
         {
-            var w = pc ? pc.GetPlayerPersistentData()?.HousesData?.worldHouses : null;
-            var e = w?.Find(x => x.GetSceneName() == scene);
-            return e?.GetHousesGUID()?.ToList() ?? new List<Guid>();
+            return (pc ? Ed.WorldList(pc, scene) : null) ?? new List<Guid>();
         }
 
-        private static List<PlayerController> OwnersOf(BuyableHouse h) => h && h.owners != null ? h.owners.Where(o => o).ToList() : new List<PlayerController>();
+        private static List<PlayerController> OwnersOf(BuyableHouse h) => h && h.owners != null ? Ed.Items(h.owners).Where(o => o).ToList() : new List<PlayerController>();
 
         private static Vector3 Pos(PlayerController pc) => CharacterPosition(pc);
 
@@ -99,17 +96,18 @@ namespace MHNetTest
         {
             if (_harmony != null) return;
             _harmony = new Harmony("cwan.multiplehouses.nettest");
-            var show = AccessTools.Method(typeof(UIPlayerBasedPromptBasicPrompt), "ShowPrompt", new[] { typeof(string), typeof(string), typeof(PromptButtonAction[]) });
+            var show = AccessTools.Method(typeof(UIPlayerBasedPromptBasicPrompt), "ShowPrompt", new[] { typeof(string), typeof(string), Ed.PromptActionsType });
             var buy = AccessTools.Method(typeof(BuyHouseSign), nameof(BuyHouseSign.Buy));
-            _harmony.Patch(show, postfix: new HarmonyMethod(typeof(NetTest), nameof(PromptPostfix)));
+            _harmony.Patch(show, postfix: new HarmonyMethod(typeof(Ed), nameof(Ed.PromptPostfix)));
             _harmony.Patch(buy, prefix: new HarmonyMethod(typeof(NetTest), nameof(BuyPrefix)));
         }
 
-        private static void PromptPostfix(UIPlayerBasedPromptBasicPrompt __instance, string title, string description, PromptButtonAction[] actions)
+        /// <summary>A prompt shown (Ed.PromptPostfix, one per edition: the actions array differs).</summary>
+        internal static void PromptSeen(UIPlayerBasedPromptBasicPrompt __instance, string title, string description, int buttons)
         {
             var pc = __instance ? __instance.GetPlayerController() : null;
-            Prompts.Add(new PromptRec { Title = title ?? "", Text = description ?? "", Buttons = actions?.Length ?? 0, Pc = pc, Inst = __instance });
-            Info($"MH-00: prompt #{Prompts.Count} for {(pc ? "player " + (pc.GetLocalPlayerid() + 1) : "?")}: '{title}' / '{(description ?? "").Replace("\n", " ")}' ({actions?.Length ?? 0} buttons)");
+            Prompts.Add(new PromptRec { Title = title ?? "", Text = description ?? "", Buttons = buttons, Pc = pc, Inst = __instance });
+            Info($"MH-00: prompt #{Prompts.Count} for {(pc ? "player " + (pc.GetLocalPlayerid() + 1) : "?")}: '{title}' / '{(description ?? "").Replace("\n", " ")}' ({buttons} buttons)");
         }
 
         /// <summary>Counts the buys that go out to the host as RPC_SERVER_PLAYER_BUY (the sign isn't the server's).</summary>
@@ -273,7 +271,7 @@ namespace MHNetTest
             if (!pc) { C(id, "host", $"the client's player {player + 1} has a controller", false); yield break; }
             var u = pc.GetPlayerControllerUnlocker();
             var scene = SceneManager.GetActiveScene();
-            foreach (var g in Owned(pc)) u.LockHouse(scene, g);
+            foreach (var g in Owned(pc)) u.LockHouse(scene, g.ToGame());
             yield return Wait(0.3f);
             foreach (var n in owned)
             {
@@ -294,7 +292,7 @@ namespace MHNetTest
             var own = Owned(pc);
             if (own.Count == 0) yield break;
             Info($"MH-00: the host's own character owns {own.Count} houses; unlocking them for the test (the runner restores the save)");
-            foreach (var g in own) u.LockHouse(SceneManager.GetActiveScene(), g);
+            foreach (var g in own) u.LockHouse(SceneManager.GetActiveScene(), g.ToGame());
             yield return Wait(0.5f);
         }
     }

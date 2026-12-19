@@ -1,11 +1,8 @@
 # Assembly|Type|kind|name|params (FullName, comma-separated; empty = none; * = any)
+# Patched by name (Patches.ApplyAll, the mod's default patch group: all or nothing). The private fields the patches read are
+# plain C# now (Fields), so RefCheck reads them from the IL.
 Game|UIPlayerBasedHouseBuyHouse|method|TryPurchaseHouse_Internal|System.Boolean
 Game|UIPlayerBasedHouseBuyHouse|method|Show|BuyHouseSign
 Game|PlayerControllerUnlocker|method|UnlockHouse|UnityEngine.SceneManagement.Scene,System.Guid
+Game|PlayerHousesData|method|AddHouse|UnityEngine.SceneManagement.Scene,System.Guid
 Game|BuyableHouse|method|Buy|PlayerController
-Game|UIPlayerBasedHouseBuyHouse|field|houseSign|
-Game|UIPlayerBasedHouseBuyHouse|field|buyButton|
-Game|UIPlayerBasedHouseBuyHouse|field|sellButton|
-Game|UIPlayerBasedHouseBuyHouse|field|cancelButton|
-Game|UIPlayerBasedHouseBuyHouse|field|moneyFormat|
-Game|PlayerControllerUnlocker|field|playerController|

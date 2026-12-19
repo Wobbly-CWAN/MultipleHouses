@@ -1,8 +1,7 @@
 using System;
-using System.Linq;
+using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using System.Collections.Generic;
-using HarmonyLib;
 using ModdingToolkit;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
@@ -12,9 +11,6 @@ namespace MultipleHouses
     /// <summary>Who may own how many houses. Read on every check; nothing is cached across sessions.</summary>
     internal static class Limit
     {
-        internal static readonly AccessTools.FieldRef<PlayerControllerUnlocker, PlayerController> UnlockerController =
-            AccessTools.FieldRefAccess<PlayerControllerUnlocker, PlayerController>("playerController");
-
         /// <summary>The most players one world holds (GameInstance.GetMaxAllowedPlayers_Game, 1.0.0.3 to 1.2.0.0).</summary>
         internal const int MaxPlayers = 4;
 
@@ -49,8 +45,7 @@ namespace MultipleHouses
             try
             {
                 var manager = Object.FindObjectOfType<BuyableHouseManager>();
-                var list = manager ? ManagerHouses(manager) : null;
-                return list == null ? 0 : list.Where(h => h).Distinct().Count();
+                return manager ? CountHouses(manager) : 0;
             }
             catch (Exception e)
             {
@@ -66,8 +61,16 @@ namespace MultipleHouses
             return AreaHouses[i];
         }
 
-        private static readonly AccessTools.FieldRef<BuyableHouseManager, List<BuyableHouse>> ManagerHouses =
-            AccessTools.FieldRefAccess<BuyableHouseManager, List<BuyableHouse>>("houses");
+        // The manager's private list, as plain C# (an interop property on Game Pass): distinct houses that still exist.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int CountHouses(BuyableHouseManager manager)
+        {
+            var list = manager.houses;
+            if (list == null) return 0;
+            var seen = new HashSet<int>();
+            for (int i = 0; i < list.Count; i++) { var h = list[i]; if (h) seen.Add(h.GetInstanceID()); }
+            return seen.Count;
+        }
 
         /// <summary>
         /// Whether buying one more house adds it, for a player who owns <paramref name="count"/> here: the buy screen's own
@@ -101,7 +104,7 @@ namespace MultipleHouses
             try
             {
                 if (Net.IsOnlineClient) return int.MaxValue;
-                if (!Active || !HasMod(UnlockerController(unlocker))) return 1;
+                if (!Active || !HasMod(Fields.UnlockerController(unlocker))) return 1;
                 int l = AreaLimit;
                 return l == 0 ? int.MaxValue : Math.Max(l - 1, 1);
             }

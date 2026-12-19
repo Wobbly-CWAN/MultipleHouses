@@ -17,7 +17,7 @@ using UnityEngine.UI;
 namespace MHSelfTest
 {
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-    [BepInDependency("cwan.moddingtoolkit")]
+    [BepInDependency(ModdingToolkitPlugin.PluginGuid, MyPluginInfo.TOOLKIT_MIN)]
     public partial class SelfTest : ToolkitMod
     {
         internal static ManualLogSource L;
@@ -48,6 +48,7 @@ namespace MHSelfTest
         private IEnumerator Run()
         {
             yield return new WaitForSecondsRealtime(3f);
+            var signIn = SignIn(); while (signIn.MoveNext()) yield return signIn.Current;
             float t0 = Time.realtimeSinceStartup;
             while (SaveGameManager.Instance == null || SaveGameManager.Instance.GetSaveInfoData() == null)
             {
@@ -67,11 +68,12 @@ namespace MHSelfTest
                 yield break;
             }
             L.LogInfo($"[mhtest] mode {_mode.Value}, loading save slot {_slot.Value}");
-            SaveGameManager.Instance.SetActiveSlot(slot => UnitySingleton<GameInstance>.Instance.Play(false, LoadScene.WobblyIsland, WobblyNetworkFilter.Game), _slot.Value);
+            Ed.Play(_slot.Value);
             t0 = Time.realtimeSinceStartup;
             while (!(_island && _docks))
             {
                 if (Time.realtimeSinceStartup - t0 > 180f) { Check("island loads", false); Finish(); yield break; }
+                AnswerTutorial();
                 yield return null;
             }
             L.LogInfo("[mhtest] island loaded, waiting for chunks and the player");
@@ -101,17 +103,62 @@ namespace MHSelfTest
             }
         }
 
+        // ---- Game Pass: the sign-in and the tutorial question ----
+
+        // Game Pass starts at "Press any key" and the Xbox sign-in; the save list comes after it. The lines are the test kit's
+        // ("sign-in: waiting at the title screen", "sign-in: done"): the runner's sign-in watcher reads them to click through.
+        private IEnumerator SignIn()
+        {
+            if (GameInfo.Flavour != BuildFlavour.GamePass) yield break;
+            float t0 = Time.realtimeSinceStartup, lastNote = -100f;
+            string state = null;
+            while (Time.realtimeSinceStartup - t0 < 600f)
+            {
+                string now;
+                try { now = Prompts.SignInShowing() ? "waiting at the title screen (Game Pass: press a key, then the Xbox window's Let's go)" : Prompts.LoadingSaveData() ? "loading the save data" : null; }
+                catch (Exception e) { now = "the sign-in state can't be read: " + e.Message; }
+                if (now == null) break;
+                if (now != state || Time.realtimeSinceStartup - lastNote > 30f) { L.LogInfo($"sign-in: {now} ({Time.realtimeSinceStartup - t0:F0} s)"); state = now; lastNote = Time.realtimeSinceStartup; }
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            L.LogInfo(state == null ? "sign-in: done (already signed in)" : $"sign-in: done ({Time.realtimeSinceStartup - t0:F0} s)");
+        }
+
+        private bool _answeredTutorial;
+        private float _tutorialSeen = -1f;
+
+        // A slot that hasn't done the tutorial asks "do you want the tutorial?" when it's played: No, as a player who skips it.
+        private void AnswerTutorial()
+        {
+            if (_answeredTutorial) return;
+            try
+            {
+                if (!Prompts.GenericShowing()) { _tutorialSeen = -1f; return; }
+                string text = Prompts.GenericText();
+                if (Prompts.GenericButtons() != 2 || text.IndexOf("tutorial", StringComparison.OrdinalIgnoreCase) < 0) return;
+                // The game's prompt buttons ignore clicks for a moment after they appear.
+                if (_tutorialSeen < 0f) { _tutorialSeen = Time.realtimeSinceStartup; return; }
+                if (Time.realtimeSinceStartup - _tutorialSeen < 0.5f) return;
+                _answeredTutorial = true;
+                bool clicked = Prompts.ClickGeneric(1);
+                L.LogInfo($"[mhtest] the slot asks for the tutorial ('{text}'): answered No{(clicked ? "" : " (the click failed)")}");
+            }
+            catch (Exception e) { _answeredTutorial = true; L.LogWarning("[mhtest] reading the game's prompt failed: " + e.Message); }
+        }
+
         // ---- game helpers ----
 
         internal static PlayerController PC() =>
-            UnitySingleton<GameInstance>.Instance.GetPlayerControllers().FirstOrDefault(p => p && p.IsLocal());
+            Ed.Items(UnitySingleton<GameInstance>.Instance.GetPlayerControllers()).FirstOrDefault(p => p && p.IsLocal());
 
         internal static List<Guid> Owned(PlayerController pc) =>
-            pc.GetPlayerPersistentData()?.HousesData.GetHouses(SceneManager.GetActiveScene()) ?? new List<Guid>();
+            Ed.Guids(pc.GetPlayerPersistentData()?.HousesData.GetHouses(SceneManager.GetActiveScene()));
 
         internal static int Money(PlayerController pc) => pc.GetPlayerControllerEmployment().GetLocalMoney();
 
-        internal static List<BuyableHouse> Houses() => UnitySingleton<BuyableHouseManager>.Instance.houses.Where(h => h).ToList();
+        internal static List<BuyableHouse> Houses() => Ed.Items(UnitySingleton<BuyableHouseManager>.Instance.houses).Where(h => h).ToList();
+
+        internal static List<PlayerCharacterSpawnPoint> Spawns(BuyableHouse h) => h.spawnPoints == null ? new List<PlayerCharacterSpawnPoint>() : h.spawnPoints.ToList();
 
         internal static Vector3 Pos(PlayerController pc) => pc.GetPlayerCharacter() ? pc.GetPlayerCharacter().GetPlayerPosition() : Vector3.zero;
 
@@ -167,8 +214,8 @@ namespace MHSelfTest
             L.LogInfo($"[mhtest] {houses.Count} houses in BuyableHouseManager");
             foreach (var h in houses)
             {
-                var sp = h.spawnPoints ?? new PlayerCharacterSpawnPoint[0];
-                L.LogInfo($"[mhtest] house '{Path(h.transform)}' guid {h.GetHouseGUID()} at {V(h.transform.position)} price {h.GetHousePrice()} sell {h.GetHouseSellPrice()} sign {(h.houseSign ? "'" + h.houseSign.name + "'" : "none")} spawns {sp.Length} scene {h.gameObject.scene.name} owned {owned.Contains(h.GetHouseGUID())}");
+                var sp = Spawns(h);
+                L.LogInfo($"[mhtest] house '{Path(h.transform)}' guid {h.GetHouseGUID()} at {V(h.transform.position)} price {h.GetHousePrice()} sell {h.GetHouseSellPrice()} sign {(h.houseSign ? "'" + h.houseSign.name + "'" : "none")} spawns {sp.Count} scene {h.gameObject.scene.name} owned {owned.Contains(h.GetHouseGUID().ToGuid())}");
             }
             var signs = UnityEngine.Object.FindObjectsOfType<BuyHouseSign>(true);
             L.LogInfo($"[mhtest] {signs.Length} signs");
@@ -177,7 +224,7 @@ namespace MHSelfTest
 
             // An owned house's sign shows Sell; an unowned one shows Buy. Prefer an owned one (where the home button goes).
             var target = signs.Where(s => StandardScreen(s) && s.gameObject.activeInHierarchy)
-                .OrderBy(s => s.GetBuyableHouse() && owned.Contains(s.GetBuyableHouse().GetHouseGUID()) ? 0 : 1)
+                .OrderBy(s => s.GetBuyableHouse() && owned.Contains(s.GetBuyableHouse().GetHouseGUID().ToGuid()) ? 0 : 1)
                 .ThenBy(s => Vector3.Distance(s.transform.position, Pos(pc))).FirstOrDefault();
             Check("a sign with the standard screen exists", target);
             if (!target) yield break;
@@ -247,6 +294,47 @@ namespace MHSelfTest
         {
             if (ok) _pass++; else _fail++;
             L.Log(ok ? LogLevel.Info : LogLevel.Error, $"[mhtest] {(ok ? "PASS" : "FAIL")} {what}{(string.IsNullOrEmpty(detail) ? "" : ": " + detail)}");
+        }
+    }
+}
+
+namespace MHSelfTest
+{
+    /// <summary>The game's prompts canvas on the main menu (as the test kit's KitPrompts reads it).</summary>
+    internal static class Prompts
+    {
+        private static UIPromptsCanvas Canvas() => UnitySingleton<UIPromptsCanvas>.GetRawInstance();
+        private static UIGenericPrompt Generic() { var c = Canvas(); return c ? c.GetComponentInChildren<UIGenericPrompt>(true) : null; }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool SignInShowing() { var c = Canvas(); return c && c.IsShowingSignInPrompt(); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool LoadingSaveData() { var c = Canvas(); return c && c.IsShowingLoadingSaveDataPrompt(); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool GenericShowing() { var c = Canvas(); return c && c.IsShowingGeneric(); }
+
+        internal static string GenericText()
+        {
+            var g = Generic();
+            if (!g) return "";
+            var parts = new List<string>();
+            foreach (var t in g.GetComponentsInChildren<TMPro.TMP_Text>(false))
+                if (t && !string.IsNullOrEmpty(t.text)) parts.Add(t.text.Trim());
+            return string.Join(" | ", parts);
+        }
+
+        internal static int GenericButtons() { var g = Generic(); return g ? g.GetComponentsInChildren<Button>(false).Length : 0; }
+
+        internal static bool ClickGeneric(int i)
+        {
+            var g = Generic();
+            if (!g) return false;
+            var bs = g.GetComponentsInChildren<Button>(false);
+            if (i < 0 || i >= bs.Length) return false;
+            bs[i].onClick.Invoke();
+            return true;
         }
     }
 }

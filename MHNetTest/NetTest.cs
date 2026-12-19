@@ -37,7 +37,7 @@ using UnityEngine;
 namespace MHNetTest
 {
     [BepInPlugin(Guid, "Multiple Houses NetTest", "0.0.1")]
-    [BepInDependency("cwan.moddingtoolkit")]
+    [BepInDependency(ModdingToolkitPlugin.PluginGuid, MyPluginInfo.TOOLKIT_MIN)]
     // Soft: this test also runs where the mod isn't installed (pairings B, D, E), and loads after the mod where it is.
     [BepInDependency(ModGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [ModNetwork(NetworkSide.Everyone)]
@@ -85,13 +85,13 @@ namespace MHNetTest
             catch (Exception e) { Check("MH-00: the test's report channel opens", false, e.ToString()); }
             try { PatchWatchers(); }
             catch (Exception e) { Check("MH-00: the test's watchers (prompts, buys) go in", false, e.ToString()); }
-            try { SaveGameManager.onPreSave += CountSave; } catch (Exception e) { Info("no onPreSave: " + e.Message); }
+            try { Ed.OnPreSave(CountSave); } catch (Exception e) { Info("no onPreSave: " + e.Message); }
             Info($"MH-00: Multiple Houses {(ModLoaded ? ModVersion + (ModPatchesOn() ? "" : " (patches off on this game version)") : "not installed")}, toolkit {ToolkitVersionText}, role {NetRole.Value}, game {GameInfo.Version}");
         }
 
         protected override void Restore()
         {
-            try { SaveGameManager.onPreSave -= CountSave; } catch { }
+            try { Ed.OffPreSave(); } catch { }
             try { _harmony?.UnpatchSelf(); } catch { }
             _log?.Dispose();
         }
@@ -99,7 +99,7 @@ namespace MHNetTest
         private static void CountSave() => _saves++;
 
         private static string ToolkitVersionText =>
-            Chainloader.PluginInfos.TryGetValue("cwan.moddingtoolkit", out var p) ? p.Metadata.Version.ToString() : "?";
+            PluginVersion(ModdingToolkitPlugin.PluginGuid) ?? "?";
 
         // ================================================================== the report channel (client to host)
 

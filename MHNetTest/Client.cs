@@ -145,7 +145,7 @@ namespace MHNetTest
             {
                 case "ok":
                 {
-                    yield return Until(() => Owned(pc).Contains(h.GetHouseGUID()), 15f, o);
+                    yield return Until(() => Owned(pc).Contains(h.GetHouseGUID().ToGuid()), 15f, o);
                     var now = Owned(pc);
                     C(id, who, $"{house} arrives in its list", o.Ok, $"{before.Count} -> {now.Count} houses [{string.Join(",", NameList(now))}] after {o.Seconds:F1} s");
                     yield return Wait(3f);   // the mod's keep-home reorder and save run when the host's unlock arrives
@@ -155,7 +155,7 @@ namespace MHNetTest
                     if (homeName != "" || Get(a, "homeNew") == "1")
                     {
                         var want = Get(a, "homeNew") == "1" ? h : HouseNamed(homeName);
-                        bool ok = want && now.Count > 0 && now[now.Count - 1] == want.GetHouseGUID();
+                        bool ok = want && now.Count > 0 && now[now.Count - 1] == want.GetHouseGUID().ToGuid();
                         C(id, who, Get(a, "homeNew") == "1" ? $"the new house {house} is home (last in its list)" : $"home is still {homeName} (last in its list)", ok, $"last is {(now.Count > 0 ? NameList(now.Skip(now.Count - 1)).FirstOrDefault() : "none")}; list [{string.Join(",", NameList(now))}]");
                     }
                     var m = new Outcome();
@@ -195,8 +195,8 @@ namespace MHNetTest
                 case "told":
                 {
                     var t = new Outcome();
-                    yield return Until(() => Owned(pc).Contains(h.GetHouseGUID()) || Prompts.Count > promptsBefore || FeedLines(pc).Count > 0, 12f, t);
-                    bool arrived = Owned(pc).Contains(h.GetHouseGUID());
+                    yield return Until(() => Owned(pc).Contains(h.GetHouseGUID().ToGuid()) || Prompts.Count > promptsBefore || FeedLines(pc).Count > 0, 12f, t);
+                    bool arrived = Owned(pc).Contains(h.GetHouseGUID().ToGuid());
                     bool told = Prompts.Count > promptsBefore || FeedLines(pc).Count > 0 || _log.Since(mark).Any(l => l.Contains("[notice]"));
                     C(id, who, $"the house arrives, or the buyer is told why not (S-MH1)", arrived || told,
                         $"arrived {arrived}, prompt {Prompts.Count > promptsBefore}, feed [{Join(FeedLines(pc))}], list [{string.Join(",", NameList(Owned(pc)))}], money {moneyBefore} -> {Money(pc)}");
@@ -237,7 +237,7 @@ namespace MHNetTest
             var o = new Outcome();
             if (expect == "granted")
             {
-                yield return Until(() => Owned(pc).Contains(h.GetHouseGUID()), 15f, o);
+                yield return Until(() => Owned(pc).Contains(h.GetHouseGUID().ToGuid()), 15f, o);
                 var now = Owned(pc);
                 C(id, who, $"{house} arrives in its list", o.Ok, $"{before.Count} -> {now.Count} houses [{string.Join(",", NameList(now))}]");
                 var m = new Outcome();
@@ -278,7 +278,7 @@ namespace MHNetTest
             int savesBefore = _saves, promptsBefore = Prompts.Count;
             button.onClick.Invoke();
             var list = new Outcome();
-            yield return Until(() => { var l = Owned(pc); return l.Count > 0 && l[l.Count - 1] == h.GetHouseGUID(); }, 10f, list);
+            yield return Until(() => { var l = Owned(pc); return l.Count > 0 && l[l.Count - 1] == h.GetHouseGUID().ToGuid(); }, 10f, list);
             C(id, who, $"{house} is last in its list (home)", list.Ok, $"[{string.Join(",", NameList(Owned(pc)))}]");
             var saved = new Outcome();
             yield return Until(() => _saves > savesBefore, 20f, saved);
@@ -310,15 +310,15 @@ namespace MHNetTest
             ui.sellButton.onClick.Invoke();
             yield return ClickPrompt(pc, 0, null, 10f);   // the game's confirm: Sell first
             var gone = new Outcome();
-            yield return Until(() => !Owned(pc).Contains(h.GetHouseGUID()), 15f, gone);
+            yield return Until(() => !Owned(pc).Contains(h.GetHouseGUID().ToGuid()), 15f, gone);
             var now = Owned(pc);
             C(id, who, $"{house} is gone from its list", gone.Ok, $"[{string.Join(",", NameList(now))}]");
             var m = new Outcome();
             yield return Until(() => Money(pc) == moneyBefore + sell, 10f, m);
             C(id, who, $"its money rose by the sell price, {sell} (half of {price})", m.Ok && sell == price / 2, $"{moneyBefore} -> {Money(pc)}; sell {sell}, price {price}");
-            var rest = before.Where(g => g != h.GetHouseGUID()).ToList();
+            var rest = before.Where(g => g != h.GetHouseGUID().ToGuid()).ToList();
             C(id, who, "the other houses are still in its list, in order", now.SequenceEqual(rest), $"[{string.Join(",", NameList(now))}] expected [{string.Join(",", NameList(rest))}]");
-            if (before.Count > 0 && before[before.Count - 1] != h.GetHouseGUID())
+            if (before.Count > 0 && before[before.Count - 1] != h.GetHouseGUID().ToGuid())
                 C(id, who, "home is unchanged (the sold house wasn't home)", now.Count > 0 && now[now.Count - 1] == before[before.Count - 1], $"last is {NameList(now.Skip(Math.Max(0, now.Count - 1))).FirstOrDefault()}");
             yield return CloseScreen(pc);
             detail($"list [{string.Join(",", NameList(now))}], money {Money(pc)}");
@@ -397,7 +397,7 @@ namespace MHNetTest
             string id = Get(a, "id"), house = a["house"];
             var h = HouseNamed(house);
             yield return Wait(5f);
-            bool has = h && Owned(pc).Contains(h.GetHouseGUID());
+            bool has = h && Owned(pc).Contains(h.GetHouseGUID().ToGuid());
             int price = h ? h.GetHousePrice() : 0;
             int charged = _pre14Money - Money(pc);
             C(id, "client", "after the rejoin the house and the charge are both there, or neither", has == (charged == price) && (has || charged == 0),
@@ -477,7 +477,7 @@ namespace MHNetTest
             C(id, "client", "the sign screen opens and is the vanilla one (no home toggle)", o.Ok && !HomeControl(ui), o.Ok ? $"toggle '{LabelOf(HomeControl(ui))}'" : "no screen");
             yield return CloseScreen(pc);
             if (Owned(pc).Count < 2) { Skip($"{id} client: the direct buy with two houses owned", $"this character owns {Owned(pc).Count}; it needs 2 in its save slot"); yield break; }
-            var target = houses.Select(h => new { h, s = SignOf(h) }).FirstOrDefault(x => x.s && x.s.GetBuyableHouse() && !Owned(pc).Contains(x.h.GetHouseGUID()));
+            var target = houses.Select(h => new { h, s = SignOf(h) }).FirstOrDefault(x => x.s && x.s.GetBuyableHouse() && !Owned(pc).Contains(x.h.GetHouseGUID().ToGuid()));
             if (target == null) { Skip($"{id} client: the direct buy", "no unowned house sign loaded here"); yield break; }
             int money0 = Money(pc), n0 = Owned(pc).Count;
             target.s.Buy(pc);

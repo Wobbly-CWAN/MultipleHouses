@@ -2,6 +2,7 @@
 // the game's own scene load (no rocket, requirements or cutscene), Space's houses against the mod's table, its share of a
 // 4-player split, its own sign screen (Space_BuyHouse) with the home switch and button, and the island's list untouched.
 using System;
+using ModdingToolkit;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -74,7 +75,7 @@ namespace MHSelfTest
 
         private static Rect RootRect(Transform root, RectTransform rt)
         {
-            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            var c = Ed.WorldCorners(rt);
             var p = c.Select(x => root.InverseTransformPoint(x)).ToArray();
             return Rect.MinMaxRect(p.Min(x => x.x), p.Min(x => x.y), p.Max(x => x.x), p.Max(x => x.y));
         }
@@ -91,9 +92,7 @@ namespace MHSelfTest
 
         private static List<Guid> IslandList(PlayerController pc)
         {
-            var w = pc.GetPlayerPersistentData()?.HousesData?.worldHouses;
-            var entry = w == null ? null : w.Find(x => x.GetSceneName() == AreaScenes()[0]);
-            return entry?.GetHousesGUID() ?? new List<Guid>();
+            return Ed.WorldList(pc, AreaScenes()[0]) ?? new List<Guid>();
         }
 
         // Any houses in the area whose signs can be found, nearest names first; Space's signs all have their own screen.
@@ -113,7 +112,7 @@ namespace MHSelfTest
 
         private IEnumerator RunSpace()
         {
-            SaveGameManager.onPreSave += () => { _saves++; _lastSave = Time.time; };
+            Ed.OnPreSave(() => { _saves++; _lastSave = Time.time; });
             var pc = PC();
             Check("local player found", pc);
             if (!pc) yield break;
@@ -133,7 +132,7 @@ namespace MHSelfTest
             yield return Run(PickHouses(pc, 1, h => true));
             Check("an island house with the standard sign screen", _h.Count == 1);
             if (_h.Count < 1) yield break;
-            var I1 = _h[0]; Guid gi = I1.GetHouseGUID();
+            var I1 = _h[0]; Guid gi = I1.GetHouseGUID().ToGuid();
             yield return Run(BuyUI(pc, I1));
             OwnedIs(pc, "island: first house bought", I1);
 

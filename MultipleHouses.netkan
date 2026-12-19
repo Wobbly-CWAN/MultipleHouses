@@ -12,7 +12,7 @@ resources:
   homepage: https://github.com/Wobbly-CWAN/MultipleHouses
   repository: https://github.com/Wobbly-CWAN/MultipleHouses
   bugtracker: https://github.com/Wobbly-CWAN/MultipleHouses/issues
-$kref: '#/ckan/github/Wobbly-CWAN/MultipleHouses/asset_match/MultipleHouses-.*\.zip$'
+$kref: '#/ckan/github/Wobbly-CWAN/MultipleHouses/asset_match/MultipleHouses-[0-9].*\.zip$'
 x_netkan_github:
   prereleases: false
 x_netkan_version_edit:
@@ -24,7 +24,7 @@ x_cwan_network: host
 depends:
   - name: BepInEx
   - name: ModdingToolkit
-    min_version: 0.4.5
+    min_version: 0.5.0
 install:
   - find: MultipleHouses
     install_to: BepInEx/plugins

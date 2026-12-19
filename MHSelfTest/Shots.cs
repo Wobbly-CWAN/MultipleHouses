@@ -19,10 +19,11 @@ namespace MHSelfTest
             if (!pc) yield break;
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
             var dnc = DayNightCycle.Instance;
-            AccessTools.Field(typeof(DayNightCycle), "startTimeOfDay").SetValue(dnc, 70f);
+            dnc.startTimeOfDay = 70f;
             dnc.ApplyStartTimeOfDay();
             dnc.SetSpeed(0f);
-            UnitySingleton<WeatherSystem>.Instance.ServerSetWeatherByIndex(0, true, float.MaxValue);
+            var noWeather = Ed.ClearWeather();
+            if (noWeather != null) L.LogInfo("[mhtest] SKIP clear weather: " + noWeather);
             yield return new WaitForSecondsRealtime(3f);
             Check("window is 1920x1080", Screen.width == 1920 && Screen.height == 1080, $"{Screen.width}x{Screen.height}");
 

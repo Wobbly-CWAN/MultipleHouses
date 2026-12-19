@@ -4,7 +4,8 @@
 # Usage: MHSelfTest/run.sh <cwan instance name> <copy dir> <instance id> <label> <mode> [exe, default "Wobbly Life_EOS.exe"]
 #   Modes: a (with the mod), b (mod removed, on run A's saves via SEED), space (the trip to Space), shots (README pictures),
 #   off (a game version the mod must switch itself off on), probe (no mod). All but probe and b install the mod.
-# Build first: dotnet build MultipleHouses/MultipleHouses.csproj -c Release, and MHSelfTest with -p:WobblyLifeDir=$GAME_REF_COPY.
+# Build first: dotnet build MultipleHouses/MultipleHouses.csproj -c Release, and MHSelfTest the same way (WobblyCWAN.Sdk:
+# net472 is Steam). The laptop and Game Pass runs go through ModdingToolkit/tools/selftest/run (--section Test --result-tag mhtest).
 # Exits 1 unless the log has "RESULT PASS" and the real Steam saves are unchanged. Whatever happens (a failure, Ctrl+C),
 # the exit trap ends this copy's game and puts back its plugins, config, toolkit, GUIConfig.json and saves.
 # For the run, every plugin folder but ModdingToolkit is moved out (another mod's self-test would load the same slot).

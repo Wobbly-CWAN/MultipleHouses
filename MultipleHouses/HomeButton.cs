@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -65,22 +64,29 @@ namespace MultipleHouses
                     if (!pc) return;
                     var scene = string.IsNullOrEmpty(sceneName) ? SceneManager.GetActiveScene() : SceneManager.GetSceneByName(sceneName);
                     if (!scene.IsValid()) scene = SceneManager.GetActiveScene();
-                    var list = HousesOf(pc, scene);
-                    if (list == null || !list.Remove(homeGuid)) return;
-                    list.Add(homeGuid);
+                    if (!MoveToEnd(HousesOf(pc, scene), homeGuid)) return;
                     Plugin.L.LogInfo($"Synced home {homeGuid} for remote player {from.Name} (#{localId + 1}) in '{scene.name}'.");
                 }
             }
             catch (Exception e) { Plugin.L.LogError("Applying remote player's home order failed: " + e); }
         }
 
-        // The toggle's state, per screen (the game makes a fresh screen each time a sign is entered).
-        private static readonly ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, StrongBox<bool>> Choices =
-            new ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, StrongBox<bool>>();
+        // Per screen (the game makes a fresh screen each time a sign is entered), keyed on the screen's instance id: the
+        // toggle's state, and the button, so a screen shown again gets a fresh one. Not a weak table keyed on the screen
+        // object: on Game Pass that's a wrapper, and the same screen can come back as a new one. Entries of destroyed
+        // screens go when a new one is added.
+        private sealed class PerScreen { internal UIPlayerBasedHouseBuyHouse Screen; internal bool Choice; internal ModUIButton Button; }
+        private static readonly Dictionary<int, PerScreen> Screens = new Dictionary<int, PerScreen>();
 
-        // The button on each screen, so a screen shown again gets a fresh one.
-        private static readonly ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, ModUIButton> Buttons =
-            new ConditionalWeakTable<UIPlayerBasedHouseBuyHouse, ModUIButton>();
+        private static PerScreen Of(UIPlayerBasedHouseBuyHouse screen)
+        {
+            int id = screen.GetInstanceID();
+            if (Screens.TryGetValue(id, out var s)) return s;
+            List<int> gone = null;
+            foreach (var kv in Screens) if (!kv.Value.Screen) (gone ?? (gone = new List<int>())).Add(kv.Key);
+            if (gone != null) foreach (var g in gone) Screens.Remove(g);
+            return Screens[id] = new PerScreen { Screen = screen };
+        }
 
         // Purchases sent from a sign, until the house arrives in the buyer's list. KeepHome is the home to keep, or empty
         // when the new house is to be home.
@@ -94,7 +100,8 @@ namespace MultipleHouses
         internal static void OnShow(UIPlayerBasedHouseBuyHouse screen, BuyHouseSign sign, Button sell, Button back, Button buy)
         {
             if (!Patches.Active || !screen || !sign || !sell || !back || !buy) return;
-            if (Buttons.TryGetValue(screen, out var old)) { old.Dispose(); Buttons.Remove(screen); }
+            var per = Of(screen);
+            if (per.Button != null) { per.Button.Dispose(); per.Button = null; }
             var pc = screen.GetPlayerController();
             var house = sign.GetBuyableHouse();
             var unlocker = pc ? pc.GetPlayerControllerUnlocker() : null;
@@ -121,8 +128,7 @@ namespace MultipleHouses
                 Plugin.L.LogWarning("Couldn't make the home button: " + made.Error);
                 return null;
             }
-            Buttons.Remove(screen);
-            Buttons.Add(screen, made);
+            Of(screen).Button = made;
             var rt = (RectTransform)made.Button.transform;
             var b = (RectTransform)back.transform;
             float backCentre = b.localPosition.x + b.rect.center.x;
@@ -134,13 +140,13 @@ namespace MultipleHouses
         // toggle <-> Buy (left/right, and Buy's up/down).
         private static void ForPurchase(UIPlayerBasedHouseBuyHouse screen, Button sell, Button back, Button buy)
         {
-            var choice = Choices.GetOrCreateValue(screen);
-            choice.Value = false;
+            var choice = Of(screen);
+            choice.Choice = false;
             ModUIButton handle = null;
             handle = Make(screen, sell, back, ToggleText(false), () =>
             {
-                choice.Value = !choice.Value;
-                handle.Label = ToggleText(choice.Value);
+                choice.Choice = !choice.Choice;
+                handle.Label = ToggleText(choice.Choice);
             });
             if (handle == null) return;
             var toggle = handle.Button;
@@ -195,8 +201,24 @@ namespace MultipleHouses
             b.navigation = new Navigation { mode = Navigation.Mode.None };
         }
 
-        private static List<Guid> HousesOf(PlayerController pc, Scene scene) =>
+        /// <summary>The player's own house list for a scene: the game's live list, or null.</summary>
+        internal static GameGuidList HousesOf(PlayerController pc, Scene scene) =>
             pc ? pc.GetPlayerPersistentData()?.HousesData?.GetHouses(scene) : null;
+
+        /// <summary>Moves <paramref name="guid"/> to the end of the list (home). False when it isn't in it.</summary>
+        private static bool MoveToEnd(GameGuidList list, Guid guid)
+        {
+            if (list == null) return false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].ToGuid() != guid) continue;
+                var g = list[i];
+                list.RemoveAt(i);
+                list.Add(g);
+                return true;
+            }
+            return false;
+        }
 
         // No ClientSendPersistentData: each resend adds duplicate owner entries in BuyableHouseManager, and a sale removes
         // only one. The player's own copy is the one that's saved, so a save is enough.
@@ -210,10 +232,8 @@ namespace MultipleHouses
         internal static bool Set(PlayerController pc, BuyableHouse house)
         {
             var scene = SceneManager.GetActiveScene();
-            var list = HousesOf(pc, scene);
-            var guid = house.GetHouseGUID();
-            if (list == null || !list.Remove(guid)) return false;
-            list.Add(guid);
+            var guid = house.GetHouseGUID().ToGuid();
+            if (!MoveToEnd(HousesOf(pc, scene), guid)) return false;
             Save();
             SyncHomeToHost(pc, scene, guid);
             Plugin.L.LogInfo($"Home is now '{house.name}' ({guid}); saving.");
@@ -225,17 +245,17 @@ namespace MultipleHouses
         {
             var list = HousesOf(pc, SceneManager.GetActiveScene());
             if (list == null || list.Count == 0) return;   // a first house is home anyway
-            bool makeHome = Choices.TryGetValue(screen, out var choice) && choice.Value;
+            bool makeHome = Of(screen).Choice;
             float now = Time.realtimeSinceStartup;
             Purchases.RemoveAll(p => !p.Pc || p.Pc == pc || now - p.Time > 120f);
-            Purchases.Add(new Pending { Pc = pc, House = house.GetHouseGUID(), KeepHome = makeHome ? Guid.Empty : list[list.Count - 1], Time = now });
+            Purchases.Add(new Pending { Pc = pc, House = house.GetHouseGUID().ToGuid(), KeepHome = makeHome ? Guid.Empty : list[list.Count - 1].ToGuid(), Time = now });
         }
 
         /// <summary>A house was just added to a player's list. For a purchase from the sign with the toggle at No, the old home goes back to the end.</summary>
         internal static void AfterUnlock(PlayerControllerUnlocker unlocker, Scene scene, Guid houseGUID)
         {
             if (Purchases.Count == 0) return;
-            var pc = Limit.UnlockerController(unlocker);
+            var pc = Fields.UnlockerController(unlocker);
             int i = Purchases.FindIndex(p => p.Pc == pc && p.House == houseGUID);
             if (i < 0) return;
             var bought = Purchases[i];
@@ -245,9 +265,7 @@ namespace MultipleHouses
                 Plugin.L.LogInfo($"Bought house {houseGUID}; it's the new home.");
                 return;
             }
-            var list = HousesOf(pc, scene);
-            if (list == null || !list.Remove(bought.KeepHome)) return;
-            list.Add(bought.KeepHome);
+            if (!MoveToEnd(HousesOf(pc, scene), bought.KeepHome)) return;
             Save();
             SyncHomeToHost(pc, scene, bought.KeepHome);
             Plugin.L.LogInfo($"Bought house {houseGUID}; home stays {bought.KeepHome}; saving.");

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (not released yet)
+
+- Needs ModdingToolkit 0.5.0 or later.
+- The game's one-house check is now passed by setting the other houses aside while a house is added (they go back right after), instead of rewriting the game's code. The order of the list, the home and the limit work as before.
+- Also builds for PC Game Pass (BepInEx 6, IL2CPP), from the same source. Not released for Game Pass yet.
+
 ## 1.0.2
 
 - Needs ModdingToolkit 0.4.5 or later. The notices ("House limit reached", "New home") are now shown by the toolkit, and the "Make this my home" button is made by it. They should look and work as before. If a notice can't be shown as a prompt, it appears in the player's feed instead.

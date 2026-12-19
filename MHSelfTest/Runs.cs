@@ -14,23 +14,23 @@ using UnityEngine.UI;
 
 namespace MHSelfTest
 {
-    [HarmonyPatch(typeof(UIPlayerBasedPromptBasicPrompt), nameof(UIPlayerBasedPromptBasicPrompt.ShowPrompt))]
+    // The game's prompts, seen through a postfix on ShowPrompt (Ed's PromptPatch, one per edition: the actions array differs).
     internal static class PromptWatch
     {
         internal static int Count, Buttons;
         internal static string Title = "", Text = "";
         internal static UIPlayerBasedPromptBasicPrompt Last;
 
-        private static void Postfix(UIPlayerBasedPromptBasicPrompt __instance, string title, string description, PromptButtonAction[] actions)
+        internal static void Seen(UIPlayerBasedPromptBasicPrompt __instance, string title, string description, int buttons)
         {
-            Count++; Title = title ?? ""; Text = description ?? ""; Last = __instance; Buttons = actions?.Length ?? 0;
+            Count++; Title = title ?? ""; Text = description ?? ""; Last = __instance; Buttons = buttons;
             SelfTest.L.LogInfo($"[mhtest] prompt #{Count}: '{Title}' / '{Text.Replace("\n", " ")}' ({Buttons} buttons)");
         }
 
         // Presses a prompt button the way a click does (its action, then the prompt hides).
         internal static void Press(int i)
         {
-            var list = Last ? Last.buttons : null;
+            var list = Last ? Ed.PromptButtons(Last) : null;
             if (list == null || i >= list.Count || !list[i]) return;
             var b = list[i].GetComponentInChildren<Button>();
             if (b) b.onClick.Invoke();
@@ -50,7 +50,7 @@ namespace MHSelfTest
         private static BuyHouseSign SignOf(BuyableHouse h) =>
             !h ? null : h.houseSign ? h.houseSign : UnityEngine.Object.FindObjectsOfType<BuyHouseSign>().FirstOrDefault(s => s.GetBuyableHouse() == h);
 
-        private static BuyableHouse ByGuid(Guid g) => Houses().FirstOrDefault(h => h.GetHouseGUID() == g);
+        private static BuyableHouse ByGuid(Guid g) => Houses().FirstOrDefault(h => h.GetHouseGUID().ToGuid() == g);
 
         private static string Names(IEnumerable<Guid> gs) => string.Join(", ", gs.Select(g => ByGuid(g) ? ByGuid(g).name : g.ToString()));
 
@@ -174,9 +174,10 @@ namespace MHSelfTest
             float t0 = Time.realtimeSinceStartup;
             while (!_menu) { if (Time.realtimeSinceStartup - t0 > 120f) { Check("main menu loads", false); yield break; } yield return null; }
             yield return new WaitForSecondsRealtime(3f);
-            SaveGameManager.Instance.SetActiveSlot(slot => UnitySingleton<GameInstance>.Instance.Play(false, LoadScene.WobblyIsland, WobblyNetworkFilter.Game), _slot.Value);
+            _answeredTutorial = false;
+            Ed.Play(_slot.Value);
             t0 = Time.realtimeSinceStartup;
-            while (!(_island && _docks)) { if (Time.realtimeSinceStartup - t0 > 180f) { Check("island loads again", false); yield break; } yield return null; }
+            while (!(_island && _docks)) { if (Time.realtimeSinceStartup - t0 > 180f) { Check("island loads again", false); yield break; } AnswerTutorial(); yield return null; }
             yield return new WaitForSecondsRealtime(20f);
             var it = SkipDialogs(); while (it.MoveNext()) yield return it.Current;
             _loaded = true;
@@ -205,7 +206,7 @@ namespace MHSelfTest
         private void CheckSpawn(PlayerController pc, BuyableHouse h, string what)
         {
             var pos = Pos(pc);
-            var pts = (h.spawnPoints ?? new PlayerCharacterSpawnPoint[0]).Where(s => s).Select(s => s.transform.position).ToList();
+            var pts = Spawns(h).Where(s => s).Select(s => s.transform.position).ToList();
             float d = pts.Count == 0 ? float.MaxValue : pts.Min(p => Vector3.Distance(p, pos));
             Check(what, d < 12f, $"player at {V(pos)}, {d:F1} m from '{h.name}' spawn point");
         }
@@ -231,7 +232,7 @@ namespace MHSelfTest
         private void OwnedIs(PlayerController pc, string what, params BuyableHouse[] expected)
         {
             var o = Owned(pc);
-            bool ok = o.Count == expected.Length && expected.All(h => o.Contains(h.GetHouseGUID()));
+            bool ok = o.Count == expected.Length && expected.All(h => o.Contains(h.GetHouseGUID().ToGuid()));
             Check(what, ok, $"[{Names(o)}]");
         }
 
@@ -252,7 +253,7 @@ namespace MHSelfTest
         private IEnumerator RunA()
         {
             // onPreSave: the start of a save, on every build (1.0.0.3 has no onPostSave). The write finishes over the next frames.
-            SaveGameManager.onPreSave += () => { _saves++; _lastSave = Time.time; };
+            Ed.OnPreSave(() => { _saves++; _lastSave = Time.time; });
             var pc = PC();
             Check("local player found", pc);
             if (!pc) yield break;
@@ -260,6 +261,7 @@ namespace MHSelfTest
             bool active = patches != null && (bool)AccessTools.Property(patches, "Active").GetValue(null, null);
             Check("the mod's patches are in", active);
             if (!active) yield break;
+            if (GameInfo.Flavour == BuildFlavour.GamePass) yield return Run(ResetCloudSlot(pc, "at the start"));
             Check("this world's limit starts at 1", LimitSetting().Value == 1, LimitSetting().Value.ToString());
             Check("player starts with no house", Owned(pc).Count == 0, Names(Owned(pc)));
 
@@ -279,7 +281,7 @@ namespace MHSelfTest
             Check("5 houses with the standard sign screen", _h.Count == 5, string.Join(", ", _h.Select(h => h.name)));
             if (_h.Count < 5) yield break;
             BuyableHouse H1 = _h[0], H2 = _h[1], H3 = _h[2], H4 = _h[3];
-            Guid g1 = H1.GetHouseGUID(), g2 = H2.GetHouseGUID(), g3 = H3.GetHouseGUID(), g4 = H4.GetHouseGUID(), g5 = _h[4].GetHouseGUID();
+            Guid g1 = H1.GetHouseGUID().ToGuid(), g2 = H2.GetHouseGUID().ToGuid(), g3 = H3.GetHouseGUID().ToGuid(), g4 = H4.GetHouseGUID().ToGuid(), g5 = _h[4].GetHouseGUID().ToGuid();
             pc.GetPlayerControllerEmployment().UpdateMoney(20000 - Money(pc));
             yield return new WaitForSecondsRealtime(1f);
             int m = Money(pc);
@@ -372,11 +374,11 @@ namespace MHSelfTest
             }
             OwnedIs(pc, "sold the middle house; the others stay", H1, H3);
             Money(pc, m += H2.GetHouseSellPrice(), "sale paid half the price");
-            UnitySingleton<BuyableHouseManager>.Instance.playerHouses.TryGetValue(pc, out var mgr);
+            var mgr = Ed.PlayerHouses(UnitySingleton<BuyableHouseManager>.Instance, pc);
             Check("the house manager doesn't list the sold house", mgr == null || !mgr.Contains(g2), mgr == null ? "no entry" : Names(mgr));
             pc.ClientSendPersistentData();   // what a clothes change does
             yield return new WaitForSecondsRealtime(2f);
-            UnitySingleton<BuyableHouseManager>.Instance.playerHouses.TryGetValue(pc, out mgr);
+            mgr = Ed.PlayerHouses(UnitySingleton<BuyableHouseManager>.Instance, pc);
             Check("after a resend the sold house is still not owned", !pc.GetPlayerControllerUnlocker().IsHouseUnlocked(H2) && (mgr == null || !mgr.Contains(g2)), mgr == null ? "no entry" : Names(mgr));
 
             // 6. Home, A/B. Home is H3 (ticked when bought); a reload must start there.
@@ -495,6 +497,26 @@ namespace MHSelfTest
             Money(pc, m, "money given back");
             yield return Run(SaveNow());
             L.LogInfo($"[mhtest] run A ends with [{Names(Owned(pc))}], home '{(pc.GetPlayerControllerUnlocker().GetLastHouseBrought() ? pc.GetPlayerControllerUnlocker().GetLastHouseBrought().name : "none")}', money {Money(pc)}");
+            if (GameInfo.Flavour == BuildFlavour.GamePass)
+            {
+                yield return Run(ResetCloudSlot(pc, "at the end"));
+                yield return Run(SaveNow());
+            }
+        }
+
+        // Game Pass plays a cloud slot the runner can't put back (D93), which other tests play too: run A starts and leaves it
+        // with no house on the island and the limit at 1. Steam runs start from the copy's own saves and get them back after.
+        private IEnumerator ResetCloudSlot(PlayerController pc, string when)
+        {
+            var own = Owned(pc);
+            int limit = LimitSetting().Value;
+            if (own.Count == 0 && limit == 1) yield break;
+            L.LogInfo($"[mhtest] Game Pass cloud slot {when}: [{Names(own)}], limit {limit}; unlocking the houses and setting the limit to 1");
+            LimitSetting().Value = 1;
+            var u = pc.GetPlayerControllerUnlocker();
+            var scene = SceneManager.GetActiveScene();
+            foreach (var g in own) u.LockHouse(scene, g.ToGame());
+            yield return new WaitForSecondsRealtime(1f);
         }
 
         // ---------------- Run B ----------------
@@ -512,7 +534,7 @@ namespace MHSelfTest
             if (home) CheckSpawn(pc, home, "started at home (the last in the list)");
             int m = Money(pc);
 
-            yield return Run(PickHouses(pc, 1, h => !owned.Contains(h.GetHouseGUID())));
+            yield return Run(PickHouses(pc, 1, h => !owned.Contains(h.GetHouseGUID().ToGuid())));
             if (_h.Count == 1)
             {
                 int p0 = PromptWatch.Count;
@@ -536,7 +558,7 @@ namespace MHSelfTest
                 yield return new WaitForSecondsRealtime(2f);
                 yield return Run(CloseScreen(pc));
             }
-            Check("selling one at its sign works", Owned(pc).Count == 3 && !Owned(pc).Contains(sellIt.GetHouseGUID()), Names(Owned(pc)));
+            Check("selling one at its sign works", Owned(pc).Count == 3 && !Owned(pc).Contains(sellIt.GetHouseGUID().ToGuid()), Names(Owned(pc)));
             Check("the sale paid", Money(pc) == m + sellIt.GetHouseSellPrice(), $"{Money(pc)} (expected {m + sellIt.GetHouseSellPrice()})");
         }
     }

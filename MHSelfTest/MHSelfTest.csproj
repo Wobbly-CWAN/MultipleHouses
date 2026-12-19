@@ -1,32 +1,18 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- In-game test for Multiple Houses. Never released. -->
+<Project Sdk="WobblyCWAN.Sdk/0.2.0">
+  <!-- In-game test for Multiple Houses, for both editions like the mod. Never released. Build:
+         dotnet build MHSelfTest -c Release
+       Run: ModdingToolkit's tools/selftest/run <this project's DLL> -section Test -result-tag mhtest -cfg 'Mode = a' ... -->
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
-    <LangVersion>latest</LangVersion>
     <AssemblyName>MHSelfTest</AssemblyName>
     <RootNamespace>MHSelfTest</RootNamespace>
     <Product>MHSelfTest</Product>
     <Version>0.0.1</Version>
     <BepInExPluginGuid>cwan.mhselftest</BepInExPluginGuid>
+    <ToolkitVersion>0.5.0</ToolkitVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Game files to compile against (read only): pass -p:WobblyLifeDir=<a game copy with Wobbly Life_EOS_Data>. -->
-    <GameManaged>$(WobblyLifeDir)/Wobbly Life_EOS_Data/Managed</GameManaged>
   </PropertyGroup>
 
-  <Target Name="NeedGameDir" BeforeTargets="ResolveAssemblyReferences" Condition="'$(WobblyLifeDir)' == ''">
-    <Error Text="Pass -p:WobblyLifeDir=&lt;game copy&gt; (a game copy with Wobbly Life_EOS_Data)." />
-  </Target>
   <ItemGroup>
-    <PackageReference Include="WobblyCWAN.ModdingToolkit" Version="0.4.5" />
-    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" ExcludeAssets="runtime" />
-    <Reference Include="Game" HintPath="$(GameManaged)/Game.dll" Private="false" Publicize="true" />
-    <Reference Include="Utils" HintPath="$(GameManaged)/Utils.dll" Private="false" Publicize="true" />
-    <Reference Include="HawkNetworking" HintPath="$(GameManaged)/HawkNetworking.dll" Private="false" Publicize="true" />
-    <Reference Include="UnityEngine.UI" HintPath="$(GameManaged)/UnityEngine.UI.dll" Private="false" />
-    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManaged)/Unity.TextMeshPro.dll" Private="false" />
-    <Reference Include="Unity.Addressables" HintPath="$(GameManaged)/Unity.Addressables.dll" Private="false" />
-    <Reference Include="Unity.ResourceManager" HintPath="$(GameManaged)/Unity.ResourceManager.dll" Private="false" />
+    <GameReference Include="Game;Utils;HawkNetworking;UnityEngine.UI;Unity.TextMeshPro;Unity.Addressables;Unity.ResourceManager" />
   </ItemGroup>
 </Project>
