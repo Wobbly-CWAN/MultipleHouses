@@ -8,7 +8,7 @@
     <Product>MHNetTest</Product>
     <Version>0.0.1</Version>
     <BepInExPluginGuid>cwan.multiplehouses.nettest</BepInExPluginGuid>
-    <ToolkitVersion>0.5.0</ToolkitVersion>
+    <ToolkitVersion>0.4.8</ToolkitVersion>
     <Nullable>disable</Nullable>
     <NoWarn>$(NoWarn);BepInEx001</NoWarn>
     <KitDll Condition="'$(KitDir)' != ''">$(KitDir)/$(TargetFramework)/ModdingToolkit.Testing.dll</KitDll>

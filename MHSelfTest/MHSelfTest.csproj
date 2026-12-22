@@ -8,7 +8,7 @@
     <Product>MHSelfTest</Product>
     <Version>0.0.1</Version>
     <BepInExPluginGuid>cwan.mhselftest</BepInExPluginGuid>
-    <ToolkitVersion>0.5.0</ToolkitVersion>
+    <ToolkitVersion>0.4.8</ToolkitVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
