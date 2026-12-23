@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.1.0 (not released yet)
+## 1.1.0 (2026-12-23)
 
 - Needs ModdingToolkit 0.4.8 or later.
 - The game's one-house check is now passed by setting the other houses aside while a house is added (they go back right after), instead of rewriting the game's code. The order of the list, the home and the limit work as before.
-- Also builds for PC Game Pass (BepInEx 6, IL2CPP), from the same source. Not released for Game Pass yet.
+- Also builds for PC Game Pass (BepInEx 6, IL2CPP), from the same source. Not in the CWAN catalog for Game Pass yet.
 
 ## 1.0.2
 
